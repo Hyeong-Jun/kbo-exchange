@@ -1,4 +1,12 @@
-# api 모듈 테스트 프로필(test). 메인 application.yml 위에 DB 주소만 덮어쓴다. 테스트 전용 DB kbo_exchange_test를 쓴다.
+# api 모듈 테스트 프로필(test). 메인 application.yml 위에 DB 주소와 카카오 더미 값만 덮어쓴다.
+# 테스트 전용 DB kbo_exchange_test를 쓴다. 카카오 토큰 교환은 실제로 부르지 않는다.
 spring:
   datasource:
     url: "jdbc:mariadb://localhost:3306/kbo_exchange_test?sessionVariables=time_zone='+00:00'"
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: test-client-id
+            client-secret: test-secret

@@ -17,17 +17,19 @@
 - 브라우저는 백엔드를 직접 부르지 않는다. 모두 같은 출처의 `/api/...`이고 프런트 프록시(`app/api/[...path]/route.ts`)가 `BACKEND_URL`로 넘긴다. 카카오 Redirect URI도 프런트 출처(`APP_BASE_URL`)다.
 - 카카오에서는 **회원번호(id)만** 받는다. 닉네임·프로필·이메일 scope를 요청하지 않는다(처리방침 제1조).
 - 세션은 서버 세션 + HttpOnly 쿠키다. 쿠키 이름 `SESSION`, `SameSite=Lax`, `Path=/`, 운영에서는 `Secure`. 세션 저장소는 Spring Session JDBC(`tb_spring_session`, `tb_spring_session_attributes`).
-- CSRF: 쿠키 `XSRF-TOKEN`(HttpOnly 아님)을 내려 주고, 프런트는 상태를 바꾸는 요청(POST/PUT/DELETE)에 `X-XSRF-TOKEN` 헤더로 돌려 보낸다. `GET /api/auth/csrf`를 부르면 쿠키가 보장된다.
+- CSRF: 쿠키 `XSRF-TOKEN`(HttpOnly 아님)을 내려 주고, 프런트는 상태를 바꾸는 요청(POST/PUT/DELETE)에 `X-XSRF-TOKEN` 헤더로 돌려 보낸다. 모든 응답이 쿠키를 내리지만, 처음 한 번은 `GET /api/auth/csrf`를 불러 보장한다. 헤더가 없거나 쿠키와 다르면 403 `FORBIDDEN`.
+- 미인증 요청은 401 `UNAUTHORIZED`(JSON). 로그인 페이지로 302 보내지 않는다. 모든 오류는 `{ code, message }`.
+- 카카오 키(`KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`)가 없으면 api 서버는 뜨지만 `/api/auth/kakao`가 카카오에서 실패한다. 다른 API는 그대로 동작한다.
 
 ## 엔드포인트
 
 | 메서드·경로 | 인증 | 요청 | 응답 |
 | --- | --- | --- | --- |
 | `GET /api/auth/kakao` | 없음 | `?next=/leagues/join/{inviteCode}` (선택, 같은 출처 경로만) | 302 카카오 인가 페이지. `next`는 세션에 보관 |
-| `GET /api/auth/callback/kakao` | 없음 | 카카오가 붙여 주는 `code`, `state` | 기존 회원: 302 `next` 또는 `/home`. 새 회원: 302 `/signup/consent`. 실패: 302 `/login?error=kakao` |
+| `GET /api/auth/callback/kakao` | 없음 | 카카오가 붙여 주는 `code`, `state` | 기존 회원: 302 `next` 또는 `/home`. 새 회원: 302 `/signup/consent`. 실패: 302 `/login?error=kakao`. 탈퇴 처리된 회원(삭제 배치 전): 로그인하지 않고 302 `/login?error=withdrawn` |
 | `GET /api/auth/csrf` | 없음 | | 204, `XSRF-TOKEN` 쿠키 |
 | `GET /api/auth/signup-state` | 가입 대기 세션 | | 200 `{ "pending": true, "termsVersion": "2026-12-01" }`. 대기 세션이 없으면 `{ "pending": false }` |
-| `POST /api/signup` | 가입 대기 세션 | `{ "agreements": { "age": true, "terms": true, "privacy": true, "analytics": false }, "termsVersion": "2026-12-01" }` | 201 `{ "userId": 1, "next": "/leagues/new" }`. 필수 3개 중 하나라도 false → 400 `{ "code": "REQUIRED_AGREEMENT_MISSING", "message": "필수 약관에 모두 동의해야 가입할 수 있어요." }`. 대기 세션 없음 → 401. `termsVersion`이 현재 버전과 다르면 409 `TERMS_VERSION_OUTDATED` |
+| `POST /api/signup` | 가입 대기 세션 | `{ "agreements": { "age": true, "terms": true, "privacy": true, "analytics": false }, "termsVersion": "2026-12-01" }`. 네 값 모두 필수(boolean) | 201 `{ "userId": 1, "next": "/leagues/new" }`. 필수 3개 중 하나라도 false → 400 `REQUIRED_AGREEMENT_MISSING` "필수 약관에 모두 동의해야 가입할 수 있어요.". 값이 빠진 본문 → 400 `INVALID_REQUEST`. 대기 세션 없음 → 401 `SIGNUP_SESSION_MISSING`. `termsVersion`이 현재 버전과 다르면 409 `TERMS_VERSION_OUTDATED`. 성공하면 세션 ID가 바뀌고 새 `SESSION` 쿠키가 내려온다 |
 | `GET /api/me` | 로그인 | | 200 `{ "userId": 1, "nickname": null, "analyticsConsent": "OFF", "isInternal": false, "createdAt": "2026-12-10T01:23:45Z" }`. 미로그인 401 |
 | `POST /api/auth/logout` | 로그인 | | 204. 세션 무효화, `SESSION` 쿠키 삭제 |
 
@@ -46,7 +48,7 @@
 | `tb_analytics_consent` | `user_id` BIGINT PK FK, `state` VARCHAR(3) NOT NULL (`ON`, `OFF`), `changed_at` DATETIME(6) NOT NULL | `docs/analytics-design.md`의 `analytics_consent` |
 | `tb_login_logs` | `id` BIGINT PK AI, `user_id` BIGINT NOT NULL(FK 없음), `logged_in_at` DATETIME(6) NOT NULL, `ip` VARCHAR(45) NOT NULL | 탈퇴 뒤에도 3개월 남아야 하므로 FK를 걸지 않는다. `logged_in_at` 인덱스(만료 삭제용) |
 | `tb_signup_funnel_daily` | `kst_day` DATE, `step` VARCHAR(20), `reason` VARCHAR(20) NOT NULL DEFAULT '', `cnt` INT NOT NULL, PK(kst_day, step, reason) | `docs/analytics-design.md` 표. 개수만 담는다 |
-| `tb_spring_session`, `tb_spring_session_attributes` | Spring Session JDBC 표준 스키마(MariaDB용)를 `tb_` 이름으로 | `spring.session.jdbc.initialize-schema=never`, `table-name=tb_spring_session` |
+| `tb_spring_session`, `tb_spring_session_ATTRIBUTES` | Spring Session JDBC 표준 스키마(MySQL/MariaDB용)를 `tb_` 이름으로 | `spring.session.jdbc.initialize-schema=never`, `table-name=tb_spring_session`. 속성 테이블 이름은 Spring Session이 `<세션 테이블>_ATTRIBUTES`로 쿼리하므로 그 대소문자를 그대로 쓴다(Linux MariaDB는 테이블 이름 대소문자를 구분한다) |
 
 ## 로그인 기록
 

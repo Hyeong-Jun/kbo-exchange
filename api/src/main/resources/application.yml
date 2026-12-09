@@ -19,9 +19,45 @@ spring:
   flyway:
     # 모든 실제 테이블은 tb_로 시작한다. Flyway 이력 테이블도 같은 규칙을 따른다.
     table: tb_flyway_schema_history
+  session:
+    # 서버 세션은 DB(tb_spring_session)에 둔다. 스키마는 Flyway V2가 만든다.
+    timeout: 14d
+    jdbc:
+      initialize-schema: never
+      table-name: tb_spring_session
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            # 카카오 개발자 콘솔의 REST API 키와 Client Secret. 값이 없으면 서버는 뜨되 로그인은 실패한다.
+            client-id: ${KAKAO_CLIENT_ID:not-configured}
+            client-secret: ${KAKAO_CLIENT_SECRET:not-configured}
+            client-name: Kakao
+            client-authentication-method: client_secret_post
+            authorization-grant-type: authorization_code
+            # Redirect URI는 프런트 출처다. 브라우저 → 프런트 프록시 → api 서버로 들어온다.
+            redirect-uri: "${APP_BASE_URL:http://localhost:3000}/api/auth/callback/kakao"
+        provider:
+          kakao:
+            authorization-uri: https://kauth.kakao.com/oauth/authorize
+            token-uri: https://kauth.kakao.com/oauth/token
+            user-info-uri: https://kapi.kakao.com/v2/user/me
+            # 카카오에서는 회원번호(id)만 쓴다. 닉네임·프로필·이메일 scope는 요청하지 않는다.
+            user-name-attribute: id
+
+app:
+  terms:
+    # 현재 약관 버전. 바뀌면 가입 화면이 이 값을 받아 함께 보낸다.
+    version: "2026-12-01"
 
 server:
   port: 8080
+  # 프록시(프런트) 뒤에 있다. 신뢰하는 프록시의 X-Forwarded-* 만 반영한다(기본값: 사설·루프백 대역).
+  forward-headers-strategy: native
+  tomcat:
+    # 리다이렉트 Location을 상대 경로로 내린다. 절대 URL이면 프록시 뒤에서 백엔드 주소가 노출된다.
+    use-relative-redirects: true
 
 management:
   endpoints:

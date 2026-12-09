@@ -36,7 +36,15 @@ analytics/  사용자 행동 분석 수집
    GRANT ALL PRIVILEGES ON kbo_exchange_test.* TO 'kbo_app'@'localhost';
    ```
 
-2. 환경 변수 `KBO_DB_USERNAME`, `KBO_DB_PASSWORD`를 넣는다. 설정 파일에는 참조만 있고 값은 없다.
+2. 환경 변수를 넣는다. 설정 파일에는 참조만 있고 값은 없다.
+
+   | 변수 | 내용 |
+   | --- | --- |
+   | `KBO_DB_USERNAME`, `KBO_DB_PASSWORD` | DB 계정 |
+   | `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` | 카카오 개발자 콘솔의 REST API 키와 Client Secret. 없으면 서버는 뜨지만 카카오 로그인만 실패한다 |
+   | `APP_BASE_URL` | 프런트 출처. 기본 `http://localhost:3000`. 카카오 Redirect URI가 `{APP_BASE_URL}/api/auth/callback/kakao`가 된다 |
+
+   카카오 개발자 콘솔([developers.kakao.com](https://developers.kakao.com))에서 앱을 만들고 다음을 등록한다. 플랫폼 Web 사이트 도메인 `http://localhost:3000`, 카카오 로그인 활성화, Redirect URI `http://localhost:3000/api/auth/callback/kakao`, Client Secret '사용함'. 동의 항목은 아무것도 켜지 않는다(회원번호만 받는다). 자세한 흐름은 `docs/api/auth.md`.
 
 3. 서버를 띄운다. 테이블은 시작할 때 Flyway가 만든다.
 
