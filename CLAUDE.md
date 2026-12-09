@@ -12,6 +12,7 @@
 | `docs/analytics-design.md` | 사용자 행동 분석: 이벤트 사전, 테이블, 수집 구조, 지표, 테스트 | 거래소 테이블을 설계할 때(분석에 필요한 컬럼), 분석 단계 |
 | `docs/privacy-policy-draft.md` | 개인정보 처리방침 초안, 보관 기간 근거 | 가입, 탈퇴, 로그인 기록, 보관 기간을 다룰 때 |
 | `docs/prototype/` | 화면 그림(PNG)과 원본 마크업 | 프런트 화면을 만들 때 |
+| `docs/api/*.md` | 단계별 API 계약(경로, 요청·응답, 테이블). 화면 설계서의 '(제안)' 경로를 확정한 것 | 그 단계의 API나 화면을 만들기 전에. 프런트와 백엔드가 같은 파일을 본다 |
 
 문서와 코드가 어긋나거나 문서에 없는 결정이 필요하면 임의로 정하지 말고 먼저 묻는다. 결정되면 코드와 문서를 같은 변경에서 고친다.
 
@@ -31,6 +32,7 @@
   - DDD는 정산(`settlement`)에만 제대로 쓴다: 애그리거트와 도메인 이벤트(예: `GameSettled` → 배당, 스냅샷, 푸시). 다른 도메인은 계층형으로 단순하게 둔다. 헥사고날 포트·어댑터는 외부 연동 두 곳(경기 결과 수집, 웹 푸시 발송)에만 쓴다. 이유는 README '구조 결정'에 적는다.
   - DTO는 Java record. Lombok은 쓰지 않는다.
   - QueryDSL은 1단계에 넣지 않는다. 첫 동적 쿼리(MY-01 거래 내역 필터, ADM-01)가 나올 때 OpenFeign 포크(`io.github.openfeign.querydsl`)를 Boot 4 호환 버전으로 확인해 넣는다. 조회 전 flush 규칙을 함께 정한다.
+  - 인증: 카카오 OAuth는 api 서버가 Spring Security OAuth2 Client로 처리하고, 세션은 서버 세션 + HttpOnly 쿠키(Spring Session JDBC, `tb_spring_session`). JWT는 쓰지 않는다(탈퇴·로그아웃 즉시 무효화, 프록시 구조와 맞음). CSRF는 쿠키 `XSRF-TOKEN` + 헤더 `X-XSRF-TOKEN`. 자세한 계약은 `docs/api/auth.md`.
   - `price_rules`: 규칙 한 벌이 한 행. `effective_from`(한국 날짜)부터 적용되며, 정산은 경기일에 유효한 행을 쓴다. 수치를 바꿀 때는 행을 고치지 않고 새 행을 넣는다. 컬럼은 `docs/screens.md` MKT-02 절에 있다.
   - MSA로 쪼개지 않는다. 나중에 떼어낼 일이 생기면 `analytics`부터 별도 서비스·별도 DB·이벤트 전달로 뗀다(7단계에서 다시 묻는다).
 - 프런트: Next.js(App Router) + TypeScript + Tailwind v4 + shadcn/ui + pnpm. 서버 상태는 TanStack Query, 응답 검증은 Zod, 테스트는 Vitest와 Playwright. 사용자 화면은 모바일 웹(기준 폭 390px), 관리자 화면(ADM-01)만 PC 웹
