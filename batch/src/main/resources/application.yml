@@ -1,0 +1,30 @@
+# batch 서버(포트 8081). 비밀 값은 환경 변수로만 받는다. 이 파일에 값을 적지 않는다.
+spring:
+  application:
+    name: kbo-exchange-batch
+  datasource:
+    # 시각은 UTC로 저장한다. 세션 시간대를 UTC로 고정해 DB 쪽 시각 함수도 UTC가 되게 한다.
+    url: "jdbc:mariadb://localhost:3306/kbo_exchange?sessionVariables=time_zone='+00:00'"
+    username: ${KBO_DB_USERNAME}
+    password: ${KBO_DB_PASSWORD}
+  jpa:
+    hibernate:
+      # 테이블은 Flyway가 만든다. JPA는 엔티티와 테이블이 맞는지 확인만 한다.
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    # 모든 실제 테이블은 tb_로 시작한다. Flyway 이력 테이블도 같은 규칙을 따른다.
+    table: tb_flyway_schema_history
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

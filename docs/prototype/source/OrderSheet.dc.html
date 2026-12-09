@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>매수 시트</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B59D9}a:hover{color:#1C3E9E}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; font-family: 'Noto Sans KR', sans-serif; color: #141A22; font-variant-numeric: tabular-nums">
+<dc-import name="TeamDetail" markers="{{ false }}" hint-size="390px,844px"></dc-import>
+<div style="position: absolute; inset: 0; background: rgba(20,26,34,0.5); display: flex; flex-direction: column; justify-content: flex-end">
+<div role="dialog" aria-modal="true" aria-labelledby="order-title" style="background: #FFFFFF; border-radius: 20px 20px 0 0; padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<span aria-hidden="true" style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D5DAE1"></span>
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 id="order-title" style="margin: 0; font-size: 20px; font-weight: 700">LG 매수</h2>
+<span style="font-size: 13px; color: #4A5361">지금 기준가 12,480P로 바로 체결돼요</span>
+</div>
+<a href="TeamDetail.dc.html" aria-label="닫기" style="width: 44px; height: 44px; margin: -6px -10px 0 0; display: flex; align-items: center; justify-content: center; color: #4A5361">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</a>
+</div>
+
+<div style="position: relative; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -6px; left: -14px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">1</span></sc-if>
+<span id="qty-label" style="padding-left: 16px; font-size: 13px; font-weight: 700; color: #4A5361">수량</span>
+<div role="group" aria-labelledby="qty-label" style="display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 8px; background: #F5F6F8; border-radius: 14px; padding: 4px">
+<button type="button" aria-label="1주 빼기" onClick="{{minus}}" disabled="{{minDisabled}}" style="width: 48px; height: 48px; border: 0; border-radius: 10px; background: #FFFFFF; color: #141A22; font: 700 22px 'Noto Sans KR', sans-serif; cursor: pointer">−</button>
+<output aria-live="polite" style="text-align: center; font-size: 22px; font-weight: 700">{{qtyText}}</output>
+<button type="button" aria-label="1주 더하기" onClick="{{plus}}" disabled="{{maxDisabled}}" style="width: 48px; height: 48px; border: 0; border-radius: 10px; background: #FFFFFF; color: #141A22; font: 700 22px 'Noto Sans KR', sans-serif; cursor: pointer">+</button>
+</div>
+<div style="display: flex; gap: 6px">
+<button type="button" onClick="{{addTen}}" style="flex: 1 1 0; min-height: 44px; border: 1px solid #D5DAE1; border-radius: 10px; background: #FFFFFF; font: 500 14px 'Noto Sans KR', sans-serif; color: #141A22; cursor: pointer">+10주</button>
+<button type="button" onClick="{{half}}" style="flex: 1 1 0; min-height: 44px; border: 1px solid #D5DAE1; border-radius: 10px; background: #FFFFFF; font: 500 14px 'Noto Sans KR', sans-serif; color: #141A22; cursor: pointer">절반</button>
+<button type="button" onClick="{{max}}" style="flex: 1 1 0; min-height: 44px; border: 1px solid #D5DAE1; border-radius: 10px; background: #FFFFFF; font: 500 14px 'Noto Sans KR', sans-serif; color: #141A22; cursor: pointer">최대 31주</button>
+</div>
+</div>
+
+<dl style="position: relative; margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 8px; font-size: 14px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -4px; left: -14px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">2</span></sc-if>
+<dt style="padding-left: 16px; color: #4A5361">주문 금액</dt><dd style="margin: 0; font-weight: 700">{{amountText}}</dd>
+<dt style="padding-left: 16px; color: #4A5361">보유 현금</dt><dd style="margin: 0">397,700P</dd>
+<dt style="padding-left: 16px; color: #4A5361">주문 후 현금</dt><dd style="margin: 0">{{afterText}}</dd>
+</dl>
+
+<p style="position: relative; margin: 0; background: #FFF6EA; border-radius: 10px; padding: 10px 12px 10px 24px; font-size: 13px; line-height: 1.5; color: #6B3A00">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -8px; left: -14px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">3</span></sc-if>
+18:30 경기가 시작되면 정산이 끝날 때까지 LG를 사고팔 수 없어요. 수수료는 없어요.</p>
+
+<div style="position: relative">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -14px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">4</span></sc-if>
+<a href="TeamDetail.dc.html" style="min-height: 54px; border-radius: 14px; background: #C62828; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; text-decoration: none">{{buyText}}</a>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"markers":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { qty: 10 };
+  }
+  renderVals() {
+    const price = 12480, cash = 397700, maxQty = Math.floor(cash / price);
+    const qty = this.state.qty;
+    const set = (n) => this.setState({ qty: Math.max(1, Math.min(maxQty, n)) });
+    const fmt = (n) => n.toLocaleString('ko-KR') + 'P';
+    return {
+      qtyText: qty + '주',
+      amountText: fmt(qty * price),
+      afterText: fmt(cash - qty * price),
+      buyText: fmt(qty * price) + ' 매수',
+      minDisabled: qty <= 1,
+      maxDisabled: qty >= maxQty,
+      minus: () => set(qty - 1),
+      plus: () => set(qty + 1),
+      addTen: () => set(qty + 10),
+      half: () => set(Math.floor(maxQty / 2)),
+      max: () => set(maxQty),
+      showMarkers: this.props.markers ?? true
+    };
+  }
+}
+</script>
+</body>
+</html>

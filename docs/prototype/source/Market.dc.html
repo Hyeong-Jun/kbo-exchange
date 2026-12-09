@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>시세</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B59D9}a:hover{color:#1C3E9E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F8; font-family: 'Noto Sans KR', sans-serif; color: #141A22; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+<header style="position: relative; display: flex; flex-direction: column; gap: 2px; padding: 16px 16px 8px">
+<h1 style="margin: 0; font-size: 19px; font-weight: 700">시세</h1>
+<p style="margin: 0; font-size: 13px; color: #4A5361">5월 11일 정산 기준가 · 다음 정산 때까지 그대로예요</p>
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: 14px; left: 66px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">1</span></sc-if>
+</header>
+
+<div style="padding: 0 16px 10px">
+<div role="group" aria-label="정렬" style="position: relative; display: flex; gap: 4px; background: #E9ECF1; border-radius: 10px; padding: 4px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">2</span></sc-if>
+<button type="button" aria-pressed="true" style="flex: 1 1 0; min-height: 36px; border: 0; border-radius: 8px; background: #FFFFFF; color: #141A22; font: 500 14px 'Noto Sans KR', sans-serif; box-shadow: 0 1px 2px rgba(20,26,34,0.12)">등락률순</button>
+<button type="button" aria-pressed="false" style="flex: 1 1 0; min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: #4A5361; font: 500 14px 'Noto Sans KR', sans-serif">가격순</button>
+<button type="button" aria-pressed="false" style="flex: 1 1 0; min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: #4A5361; font: 500 14px 'Noto Sans KR', sans-serif">내 보유</button>
+</div>
+</div>
+
+<div style="padding: 0 16px">
+<section aria-label="구단 목록" style="position: relative; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 2px 14px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">3</span></sc-if>
+<sc-for list="{{teams}}" as="t" hint-placeholder-count="10">
+<a href="TeamDetail.dc.html" style="min-height: 54px; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; color: #141A22; text-decoration: none; border-top: {{t.rule}}">
+<span style="width: 36px; height: 36px; border-radius: 999px; background: #EEF1F5; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #2B333D">{{t.name}}</span>
+<span style="display: flex; flex-direction: column; min-width: 0">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500">{{t.name}}<sc-if value="{{t.held}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; color: #1C3E9E; background: #E7EEFC; border-radius: 4px; padding: 1px 5px">보유</span></sc-if></span>
+<span style="font-size: 12px; color: #4A5361">{{t.game}}</span>
+</span>
+<span style="display: flex; flex-direction: column; align-items: flex-end">
+<span style="font-size: 15px; font-weight: 700">{{t.price}}</span>
+<span style="font-size: 13px; font-weight: 500; color: {{t.color}}">{{t.change}}</span>
+</span>
+</a>
+</sc-for>
+</section>
+</div>
+
+<nav aria-label="주 메뉴" style="margin-top: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E3E6EB; padding: 6px 4px 14px">
+<a href="Home.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #5F6875; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg>홈</a>
+<a href="Market.dc.html" aria-current="page" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: #2B59D9; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"></path><path d="M15 7h6v6"></path></svg>시세</a>
+<a href="League.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #5F6875; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"></path><path d="M8 6H5a3 3 0 0 0 3 4"></path><path d="M16 6h3a3 3 0 0 1-3 4"></path><path d="M12 13v4"></path><path d="M8 20h8"></path></svg>리그</a>
+<a href="My.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #5F6875; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>마이</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"markers":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const up = '#C62828', down = '#1E5BD8', flat = '#5F6875';
+    const rows = [
+      ['한화', '10,860P', 3.2, '오늘 18:30 vs 롯데', false],
+      ['키움', '9,740P', 2.9, '오늘 18:30 vs 두산', false],
+      ['LG', '12,480P', 2.3, '오늘 18:30 vs KT', true],
+      ['KIA', '11,920P', 2.0, '오늘 18:30 vs 삼성', true],
+      ['롯데', '9,560P', 0, '오늘 18:30 vs 한화', false],
+      ['KT', '10,410P', 0, '오늘 18:30 vs LG', false],
+      ['SSG', '10,120P', -2.0, '오늘 18:30 vs NC', false],
+      ['두산', '9,180P', -2.3, '오늘 18:30 vs 키움', false],
+      ['삼성', '11,350P', -2.9, '오늘 18:30 vs KIA', true],
+      ['NC', '8,650P', -3.2, '오늘 18:30 vs SSG', false]
+    ];
+    const teams = rows.map((r, i) => ({
+      name: r[0], price: r[1], game: r[3], held: r[4],
+      change: r[2] > 0 ? '+' + r[2].toFixed(1) + '%' : r[2] < 0 ? '−' + Math.abs(r[2]).toFixed(1) + '%' : '0.0% 무승부',
+      color: r[2] > 0 ? up : r[2] < 0 ? down : flat,
+      rule: i === 0 ? '0' : '1px solid #EEF1F5'
+    }));
+    return { teams, showMarkers: this.props.markers ?? true };
+  }
+}
+</script>
+</body>
+</html>

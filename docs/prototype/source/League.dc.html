@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>리그 순위</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B59D9}a:hover{color:#1C3E9E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F8; font-family: 'Noto Sans KR', sans-serif; color: #141A22; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px 6px">
+<h1 style="margin: 0; font-size: 19px; font-weight: 700">리그</h1>
+<button type="button" style="position: relative; min-height: 44px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; gap: 6px; font: 500 14px 'Noto Sans KR', sans-serif; color: #141A22">직관 메이트
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -8px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">1</span></sc-if>
+</button>
+</header>
+
+<div style="padding: 6px 16px 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="position: relative; display: flex; flex-direction: column; gap: 2px; padding: 0 4px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: 0; right: 0; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">2</span></sc-if>
+<span style="font-size: 15px; font-weight: 700">2027 시즌 수익률 순위 · 8명</span>
+<span style="font-size: 13px; color: #4A5361">5월 11일 정산 기준 · 매일 정산이 끝나면 바뀌어요</span>
+</div>
+
+<section aria-label="순위" style="position: relative; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 4px 6px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">3</span></sc-if>
+<ol style="margin: 0; padding: 0; list-style: none">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<li style="min-height: 54px; display: grid; grid-template-columns: 28px 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 10px; border-radius: 10px; background: {{r.bg}}">
+<span style="font-size: 15px; font-weight: 700; text-align: center; color: {{r.rankColor}}">{{r.rank}}</span>
+<span style="width: 36px; height: 36px; border-radius: 999px; background: #EEF1F5; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #2B333D">{{r.initial}}</span>
+<span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 15px; font-weight: {{r.weight}}">{{r.name}}</span><span style="font-size: 12px; color: #4A5361">{{r.note}}</span></span>
+<span style="font-size: 15px; font-weight: 700; color: {{r.color}}">{{r.ret}}</span>
+</li>
+</sc-for>
+</ol>
+</section>
+
+<div style="position: relative">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">4</span></sc-if>
+<button type="button" style="width: 100%; min-height: 52px; border: 1px solid #2B59D9; border-radius: 14px; background: #FFFFFF; color: #1C3E9E; display: flex; align-items: center; justify-content: center; gap: 8px; font: 700 15px 'Noto Sans KR', sans-serif; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"></path><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"></path></svg>
+친구 초대 링크 보내기</button>
+</div>
+</div>
+
+<nav aria-label="주 메뉴" style="margin-top: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E3E6EB; padding: 6px 4px 14px">
+<a href="Home.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #5F6875; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg>홈</a>
+<a href="Market.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #5F6875; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"></path><path d="M15 7h6v6"></path></svg>시세</a>
+<a href="League.dc.html" aria-current="page" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: #2B59D9; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"></path><path d="M8 6H5a3 3 0 0 0 3 4"></path><path d="M16 6h3a3 3 0 0 1-3 4"></path><path d="M12 13v4"></path><path d="M8 20h8"></path></svg>리그</a>
+<a href="My.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #5F6875; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>마이</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"markers":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const up = '#C62828', down = '#1E5BD8';
+    const data = [
+      ['잠실불패', 18.2, '지난주와 같음'],
+      ['9회말역전', 14.9, '1계단 ▼'],
+      ['나', 12.4, '2계단 ▲'],
+      ['외야석', 6.1, '1계단 ▼'],
+      ['불펜요정', 2.3, '지난주와 같음'],
+      ['치맥러버', -1.8, '1계단 ▲'],
+      ['응원단장', -4.5, '1계단 ▼'],
+      ['홈런볼', -9.7, '지난주와 같음']
+    ];
+    const rows = data.map((d, i) => {
+      const me = d[0] === '나';
+      return {
+        rank: i + 1, name: me ? '나' : d[0], initial: d[0].slice(0, 1), note: d[2],
+        ret: (d[1] > 0 ? '+' : '−') + Math.abs(d[1]).toFixed(1) + '%',
+        color: d[1] > 0 ? up : down,
+        bg: me ? '#EEF3FD' : 'transparent',
+        weight: me ? '700' : '500',
+        rankColor: i < 3 ? '#141A22' : '#4A5361'
+      };
+    });
+    return { rows, showMarkers: this.props.markers ?? true };
+  }
+}
+</script>
+</body>
+</html>

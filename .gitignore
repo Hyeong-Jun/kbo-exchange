@@ -1,0 +1,50 @@
+### Gradle ###
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### 비밀 값, 키 파일 ###
+.env
+.env.*
+*.pem
+*.p12
+*.jks
+
+### 로그, JVM 덤프 ###
+*.log
+hs_err*
+replay_pid*
+
+### 루트에 섞이는 캡처·임시 파일 (docs/prototype의 그림은 포함한다) ###
+/*.png
+/*.jpg
+/*.csv
+/*.txt
+
+### IDE ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+.vscode/
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### Node (프런트는 별도 저장소지만 실수로 들어오는 것을 막는다) ###
+node_modules/
+
+### OS ###
+.DS_Store
+Thumbs.db

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>관리자 행동 분석 대시보드</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B59D9}a:hover{color:#1C3E9E}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F5F6F8; font-family: 'Noto Sans KR', sans-serif; color: #141A22; font-variant-numeric: tabular-nums">
+<div style="max-width: 1280px; margin: 0 auto; padding: 32px 24px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="position: relative; display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -4px; left: -34px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">1</span></sc-if>
+<p style="margin: 0; font-size: 13px; font-weight: 500; color: #4A5361">관리자 · KBO 가상 주식 거래소</p>
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px">사용자 행동 분석</h1>
+<p style="margin: 0; font-size: 14px; color: #4A5361">2027년 5월 12일 04:31 기준 · 4월 5일~5월 3일 가입자 · 내부 계정과 통계 미동의 사용자 제외</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span style="font-size: 12px; font-weight: 700; color: #8A4B00; background: #FFF1DC; border-radius: 999px; padding: 6px 12px">예시 데이터 · 실제 수치 아님</span>
+<div role="group" aria-label="기간" style="position: relative; display: flex; background: #E9ECF1; border-radius: 10px; padding: 4px; gap: 4px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">2</span></sc-if>
+<button type="button" style="min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #FFFFFF; color: #141A22; font: 500 14px 'Noto Sans KR', sans-serif; box-shadow: 0 1px 2px rgba(20,26,34,0.12)">최근 4주</button>
+<button type="button" style="min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #4A5361; font: 500 14px 'Noto Sans KR', sans-serif">12주</button>
+<button type="button" style="min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #4A5361; font: 500 14px 'Noto Sans KR', sans-serif">시즌 전체</button>
+</div>
+</div>
+</header>
+
+<section aria-label="요약" style="position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">3</span></sc-if>
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #4A5361">{{k.label}}</span>
+<span style="font-size: 32px; font-weight: 700; letter-spacing: -0.5px">{{k.value}}</span>
+<span style="font-size: 13px; font-weight: 500; color: {{k.deltaColor}}">{{k.delta}}</span>
+</div>
+</sc-for>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<section style="position: relative; flex: 2 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">4</span></sc-if>
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">61명 중 22명(36%)이 7일 안에 첫 정산까지 보유했어요</h2>
+<p style="margin: 0; font-size: 13px; color: #4A5361">가입 후 7일 퍼널 · 가입 7일이 지난 사람만 · 가장 낮은 전환은 첫 체결 → 두 번째 체결(73%)</p>
+</div>
+<sc-for list="{{funnel}}" as="s" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) 110px; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 14px; font-weight: 500">{{s.label}}</span>
+<span style="font-size: 12px; color: #5F6875">{{s.code}}</span>
+</div>
+<div style="height: 28px; background: #EEF1F5; border-radius: 6px; overflow: hidden">
+<div style="height: 28px; width: {{s.w}}%; background: {{s.fill}}; border-radius: 6px"></div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+<span style="font-size: 15px; font-weight: 700">{{s.count}}</span>
+<span style="font-size: 12px; color: {{s.rateColor}}">{{s.rate}}</span>
+</div>
+</div>
+</sc-for>
+<p style="margin: 0; font-size: 12px; color: #5F6875">모든 단계를 업무 테이블(장부)에서 계산해요. 구단 상세 보기는 목록에서 바로 사는 사람이 탈락으로 잡혀서 퍼널에서 뺐어요.</p>
+<div style="position: relative; border-top: 1px solid #E3E6EB; padding-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: #4A5361">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: 10px; left: -36px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">5</span></sc-if>
+<span style="font-weight: 700; color: #141A22">가입 전 이탈</span>
+<span>가입 시작 96 → 완료 61 (64%)</span>
+<span>카카오 인증 취소 21</span>
+<span>동의 화면에서 나감 9</span>
+<span>기타 5</span>
+<span style="color: #5F6875">기기 ID 없이 개수만 세요</span>
+</div>
+</section>
+
+<section style="position: relative; flex: 1 1 300px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">수집 상태</h2>
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">6</span></sc-if>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #1B6B3A; background: #E3F4E8; border-radius: 999px; padding: 4px 10px">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>정상</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A5361">숫자를 보기 전에 수집이 깨지지 않았는지 먼저 확인해요.</p>
+<dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 12px; column-gap: 12px; font-size: 14px">
+<dt style="color: #4A5361">서버 사용 기록 (어제)</dt><dd style="margin: 0; font-weight: 700">7,120건</dd>
+<dt style="color: #4A5361">저장 실패로 버림</dt><dd style="margin: 0; font-weight: 700">0건</dd>
+<dt style="color: #4A5361">브라우저 이벤트 (어제)</dt><dd style="margin: 0; font-weight: 700">2,740건</dd>
+<dt style="color: #4A5361">거부 (사전에 없음 9 · 형식 5)</dt><dd style="margin: 0; font-weight: 700">14건</dd>
+<dt style="color: #4A5361">사흘 넘게 늦게 도착</dt><dd style="margin: 0; font-weight: 700">0.3%</dd>
+<dt style="color: #4A5361">일간 요약 생성</dt><dd style="margin: 0; font-weight: 700">05-12 04:31</dd>
+</dl>
+</section>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<section style="position: relative; flex: 3 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">7</span></sc-if>
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">가입 1주 뒤 10명 중 6명이 다시 와요</h2>
+<p style="margin: 0; font-size: 13px; color: #4A5361">가입한 날부터 7N~7N+6일째에 하루라도 온 비율 · 가입 주(월요일 시작)로 묶음 · D1 58% · D7 47% · 10명 미만은 인원으로 · 5명 미만 주는 월로 합치고, 합쳐도 5명 미만이면 숨김(5월 가입 3명)</p>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 520px; border-collapse: separate; border-spacing: 4px; font-size: 14px; text-align: center">
+<thead>
+<tr style="color: #4A5361; font-size: 12px">
+<th scope="col" style="text-align: left; font-weight: 500; padding: 4px 6px">가입 주</th>
+<th scope="col" style="font-weight: 500">인원</th>
+<th scope="col" style="font-weight: 500">1주</th>
+<th scope="col" style="font-weight: 500">2주</th>
+<th scope="col" style="font-weight: 500">3주</th>
+<th scope="col" style="font-weight: 500">4주</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="text-align: left; font-weight: 500; padding: 8px 6px">4/5 주</th>
+<td style="color: #4A5361">24명</td>
+<td style="background: #9DB5F5; border-radius: 6px; padding: 10px 4px; font-weight: 500">63%</td>
+<td style="background: #BACBF8; border-radius: 6px; padding: 10px 4px; font-weight: 500">54%</td>
+<td style="background: #BACBF8; border-radius: 6px; padding: 10px 4px; font-weight: 500">50%</td>
+<td style="background: #D6E0FB; border-radius: 6px; padding: 10px 4px; font-weight: 500">46%</td>
+</tr>
+<tr>
+<th scope="row" style="text-align: left; font-weight: 500; padding: 8px 6px">4/12 주</th>
+<td style="color: #4A5361">19명</td>
+<td style="background: #BACBF8; border-radius: 6px; padding: 10px 4px; font-weight: 500">58%</td>
+<td style="background: #BACBF8; border-radius: 6px; padding: 10px 4px; font-weight: 500">53%</td>
+<td style="background: #D6E0FB; border-radius: 6px; padding: 10px 4px; font-weight: 500">47%</td>
+<td style="background: #F3F4F6; border-radius: 6px; padding: 10px 4px; color: #5F6875">—</td>
+</tr>
+<tr>
+<th scope="row" style="text-align: left; font-weight: 500; padding: 8px 6px">4/19 주</th>
+<td style="color: #4A5361">12명</td>
+<td style="background: #9DB5F5; border-radius: 6px; padding: 10px 4px; font-weight: 500">67%</td>
+<td style="background: #BACBF8; border-radius: 6px; padding: 10px 4px; font-weight: 500">58%</td>
+<td style="background: #F3F4F6; border-radius: 6px; padding: 10px 4px; color: #5F6875">—</td>
+<td style="background: #F3F4F6; border-radius: 6px; padding: 10px 4px; color: #5F6875">—</td>
+</tr>
+<tr style="color: #4A5361">
+<th scope="row" style="text-align: left; font-weight: 500; padding: 8px 6px">4/26 주</th>
+<td>6명</td>
+<td style="background: #F3F4F6; border-radius: 6px; padding: 10px 4px">3/6명</td>
+<td style="background: #F3F4F6; border-radius: 6px; padding: 10px 4px">—</td>
+<td style="background: #F3F4F6; border-radius: 6px; padding: 10px 4px">—</td>
+<td style="background: #F3F4F6; border-radius: 6px; padding: 10px 4px">—</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section style="position: relative; flex: 2 1 360px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">8</span></sc-if>
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">구단 상세는 거의 다 보고, 초대는 4명 중 1명</h2>
+<p style="margin: 0; font-size: 13px; color: #4A5361">최근 7일 기능 사용률 · 활성 68명 기준 · 괄호는 지난주보다 3명 이상 달라진 것만</p>
+</div>
+<sc-for list="{{features}}" as="f" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px">
+<span style="font-weight: 500">{{f.label}}</span>
+<span><b>{{f.pct}}%</b> <span style="font-size: 12px; color: {{f.deltaColor}}">({{f.delta}})</span></span>
+</div>
+<div style="height: 10px; background: #EEF1F5; border-radius: 5px; overflow: hidden">
+<div style="height: 10px; width: {{f.pct}}%; background: #2B59D9; border-radius: 5px"></div>
+</div>
+</div>
+</sc-for>
+</section>
+</div>
+
+<section style="position: relative; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">9</span></sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">하루 접속의 38%가 경기 끝나고 2시간 안에 들어와요</h2>
+<p style="margin: 0; font-size: 13px; color: #4A5361">최근 14일 DAU · 월요일은 KBO 경기가 없어 낮아요. 요일 효과와 섞이므로 경기일 비교는 같은 요일끼리만 해요</p>
+</div>
+<div style="display: flex; gap: 16px; font-size: 13px; color: #4A5361">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #2B59D9"></span>경기 있는 날</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #B7BEC9"></span>경기 없는 날</span>
+</div>
+</div>
+<div style="overflow-x: auto">
+<div style="min-width: 560px; height: 200px; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 8px; align-items: end">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="14">
+<div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 200px">
+<span style="font-size: 12px; font-weight: 500; color: #4A5361">{{d.dau}}</span>
+<div style="width: 100%; max-width: 44px; height: {{d.h}}px; background: {{d.color}}; border-radius: 6px 6px 2px 2px"></div>
+<span style="font-size: 12px; color: #4A5361; white-space: nowrap">{{d.label}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"markers":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const up = '#C62828', down = '#1E5BD8', flat = '#5F6875';
+    const kpis = [
+      { label: '어제 DAU (5/11 화)', value: '41명', delta: '지난주 화요일과 비슷 (+2명)', deltaColor: flat },
+      { label: 'WAU (최근 7일)', value: '68명', delta: '지난주보다 +4명', deltaColor: up },
+      { label: 'MAU (최근 28일)', value: '87명', delta: '지난주보다 +5명', deltaColor: up },
+      { label: 'D7 유지율', value: '47%', delta: '지난주와 비슷 (−1명)', deltaColor: flat }
+    ];
+    const steps = [
+      ['가입', 'users', 61, ''],
+      ['리그 참여·생성', 'league_members', 49, '이전 단계의 80%'],
+      ['첫 체결', 'orders · FILLED', 40, '이전 단계의 82%'],
+      ['두 번째 체결', 'orders · FILLED', 29, '이전 단계의 73%'],
+      ['첫 정산 때 보유', '정산·보유 장부 · 시즌 중만', 22, '이전 단계의 76%']
+    ];
+    const funnel = steps.map((s, i) => ({
+      label: s[0], code: s[1], count: s[2] + '명', rate: s[3] || '기준',
+      w: Math.round(s[2] / 61 * 100),
+      fill: i === 3 ? '#E07A1F' : '#2B59D9',
+      rateColor: i === 3 ? '#A04A00' : '#5F6875'
+    }));
+    const feats = [
+      ['구단 상세 보기', 88, '비슷'], ['매수·매도', 74, '비슷'], ['순위 보기', 71, '+3명'],
+      ['알림으로 들어옴', 31, '비슷'], ['친구 초대 공유', 24, '−3명'], ['내 활동 보기', 18, '비슷']
+    ];
+    const features = feats.map((f) => ({
+      label: f[0], pct: f[1], delta: f[2],
+      deltaColor: f[2].startsWith('+') ? up : f[2].startsWith('−') ? down : flat
+    }));
+    const dau = [
+      ['4/28 수', 40, 1], ['4/29 목', 42, 1], ['4/30 금', 44, 1], ['5/1 토', 47, 1], ['5/2 일', 45, 1],
+      ['5/3 월', 23, 0], ['5/4 화', 39, 1], ['5/5 수', 49, 1], ['5/6 목', 41, 1], ['5/7 금', 43, 1],
+      ['5/8 토', 46, 1], ['5/9 일', 44, 1], ['5/10 월', 24, 0], ['5/11 화', 41, 1]
+    ];
+    const days = dau.map((d) => ({
+      label: d[0], dau: d[1], h: Math.round(d[1] / 50 * 150),
+      color: d[2] ? '#2B59D9' : '#B7BEC9'
+    }));
+    return { kpis, funnel, features, days, showMarkers: this.props.markers ?? true };
+  }
+}
+</script>
+</body>
+</html>

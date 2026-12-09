@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>홈</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B59D9}a:hover{color:#1C3E9E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F8; font-family: 'Noto Sans KR', sans-serif; color: #141A22; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px 6px">
+<h1 style="margin: 0; font-size: 19px; font-weight: 700">구단 거래소</h1>
+<button type="button" style="position: relative; min-height: 44px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; gap: 6px; font: 500 14px 'Noto Sans KR', sans-serif; color: #141A22">직관 메이트
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -8px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">1</span></sc-if>
+</button>
+</header>
+
+<div style="padding: 6px 16px 12px; display: flex; flex-direction: column; gap: 10px">
+<a href="League.dc.html" style="position: relative; background: #13233A; color: #FFFFFF; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; text-decoration: none">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">2</span></sc-if>
+<span style="font-size: 13px; color: #C9D3E3">총자산 · 5월 11일 정산 기준</span>
+<span style="font-size: 30px; font-weight: 700; letter-spacing: -0.5px">1,124,000P</span>
+<span style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px">
+<span>시즌 수익률 <b style="color: #FF8A80">+12.4%</b></span>
+<span style="color: #C9D3E3">리그 <b style="color: #FFFFFF">3위</b> / 8명 ›</span>
+</span>
+</a>
+
+<section style="position: relative; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">3</span></sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">오늘 경기 · 5월 12일 (수)</h2>
+<span style="font-size: 12px; font-weight: 700; color: #8A4B00; background: #FFF1DC; border-radius: 999px; padding: 4px 10px; white-space: nowrap">거래 마감까지 50분</span>
+</div>
+<ul style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; font-size: 13px; color: #2B333D">
+<li><b style="color: #141A22">LG</b> vs KT · 18:30</li>
+<li><b style="color: #141A22">KIA</b> vs <b style="color: #141A22">삼성</b> · 18:30</li>
+<li>한화 vs 롯데 · 18:30</li>
+<li>두산 vs 키움 · 18:30</li>
+<li>SSG vs NC · 18:30</li>
+</ul>
+<p style="margin: 0; font-size: 12px; color: #4A5361">굵은 글씨는 내가 가진 구단 · 경기가 시작되면 그 구단은 정산 전까지 거래 정지</p>
+</section>
+
+<section style="position: relative; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 12px 16px 6px; display: flex; flex-direction: column">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">4</span></sc-if>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 4px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">내 보유</h2>
+<span style="font-size: 13px; color: #4A5361">현금 397,700P</span>
+</div>
+<sc-for list="{{holdings}}" as="h" hint-placeholder-count="3">
+<a href="TeamDetail.dc.html" style="min-height: 50px; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; color: #141A22; text-decoration: none; border-top: 1px solid #EEF1F5">
+<span style="width: 36px; height: 36px; border-radius: 999px; background: #EEF1F5; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #2B333D">{{h.team}}</span>
+<span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 15px; font-weight: 500">{{h.team}}</span><span style="font-size: 12px; color: #4A5361">{{h.qty}}</span></span>
+<span style="display: flex; flex-direction: column; align-items: flex-end"><span style="font-size: 15px; font-weight: 700">{{h.value}}</span><span style="font-size: 12px; font-weight: 500; color: {{h.color}}">{{h.change}}</span></span>
+</a>
+</sc-for>
+</section>
+
+<section style="position: relative; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">5</span></sc-if>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: #4A5361">어제 정산 · 5월 11일</span>
+<span style="font-size: 13px; color: #2B333D">가격 +9,690P · 배당 +3,060P</span>
+</div>
+<span style="font-size: 18px; font-weight: 700; color: #C62828">+12,750P</span>
+</section>
+</div>
+
+<nav aria-label="주 메뉴" style="position: relative; margin-top: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E3E6EB; padding: 6px 4px 14px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -12px; left: 6px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">6</span></sc-if>
+<a href="Home.dc.html" aria-current="page" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: #2B59D9; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg>홈</a>
+<a href="Market.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #5F6875; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"></path><path d="M15 7h6v6"></path></svg>시세</a>
+<a href="League.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #5F6875; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"></path><path d="M8 6H5a3 3 0 0 0 3 4"></path><path d="M16 6h3a3 3 0 0 1-3 4"></path><path d="M12 13v4"></path><path d="M8 20h8"></path></svg>리그</a>
+<a href="My.dc.html" style="min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #5F6875; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>마이</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"markers":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const up = '#C62828', down = '#1E5BD8';
+    const holdings = [
+      { team: 'LG', qty: '30주 · 기준가 12,480P', value: '374,400P', change: '+2.3% 어제', color: up },
+      { team: 'KIA', qty: '20주 · 기준가 11,920P', value: '238,400P', change: '+2.0% 어제', color: up },
+      { team: '삼성', qty: '10주 · 기준가 11,350P', value: '113,500P', change: '−2.9% 어제', color: down }
+    ];
+    return { holdings, showMarkers: this.props.markers ?? true };
+  }
+}
+</script>
+</body>
+</html>

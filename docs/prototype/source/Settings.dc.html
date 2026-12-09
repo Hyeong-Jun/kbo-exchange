@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>개인정보 설정</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B59D9}a:hover{color:#1C3E9E}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F8; font-family: 'Noto Sans KR', sans-serif; color: #141A22; display: flex; flex-direction: column; overflow: hidden">
+<header style="display: flex; align-items: center; gap: 4px; padding: 12px 12px 4px">
+<a href="My.dc.html" aria-label="뒤로" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #141A22">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+</a>
+<h1 style="margin: 0; font-size: 18px; font-weight: 700">개인정보 설정</h1>
+</header>
+
+<div style="padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 12px">
+<section style="position: relative; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">1</span></sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span id="stats-label" style="font-size: 16px; font-weight: 700">사용 통계 보내기</span>
+<span style="font-size: 13px; color: #4A5361">{{statusText}}</span>
+</div>
+<button type="button" role="switch" aria-checked="{{checked}}" aria-labelledby="stats-label" onClick="{{toggle}}" style="width: 56px; height: 44px; flex-shrink: 0; border: 0; padding: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<span style="width: 52px; height: 30px; border-radius: 999px; background: {{trackColor}}; display: flex; align-items: center; justify-content: {{knobSide}}; padding: 3px; box-sizing: border-box">
+<span style="width: 24px; height: 24px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(20,26,34,0.3)"></span>
+</span>
+</button>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #2B333D">가입할 때 고른 선택 동의예요. 어떤 화면과 메뉴를 썼는지만 모아 서비스를 고치는 데 써요. 꺼도 모든 기능을 똑같이 쓸 수 있어요.</p>
+</section>
+
+<sc-if value="{{off}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: relative; background: #FFF1DC; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.6; color: #6B3A00">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">3</span></sc-if>
+동의를 철회했어요. 화면·메뉴 기록을 더 보내지 않고, 지금까지 모은 내 사용 기록은 내일 지워요. '내 활동'의 접속한 날과 많이 본 구단은 비어 보여요.
+</div>
+</sc-if>
+
+<section style="position: relative; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -10px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">4</span></sc-if>
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">모으는 것</h2>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5">
+<li>화면 이동, 메뉴·버튼 선택</li>
+<li>구단 상세·순위·내 활동 화면을 연 기록</li>
+<li>기기 종류(웹·앱), 앱 버전</li>
+</ul>
+<h2 style="margin: 4px 0 0; font-size: 15px; font-weight: 700">모으지 않는 것</h2>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5">
+<li>입력한 글, 닉네임</li>
+<li>위치, IP 주소(사용 통계에는 안 써요)</li>
+<li>가입 전 화면 기록(사람 구분 없이 개수만 세요)</li>
+</ul>
+<dl style="margin: 4px 0 0; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 8px; font-size: 13px">
+<dt style="color: #4A5361">보관</dt><dd style="margin: 0">원본 90일, 날짜별 요약은 탈퇴 전까지</dd>
+<dt style="color: #4A5361">제3자 제공</dt><dd style="margin: 0">없음 · 외부 분석 도구 안 씀</dd>
+<dt style="color: #4A5361">철회·탈퇴하면</dt><dd style="margin: 0">다음 날 내 사용 기록을 지워요</dd>
+</dl>
+</section>
+
+<a href="#" style="position: relative; min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 14px; font-weight: 500; text-decoration: none">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: -6px; left: -10px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">5</span></sc-if>
+<span style="padding-left: 18px">개인정보 처리방침 보기</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+</a>
+</div>
+
+<sc-if value="{{asking}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 5; background: rgba(20,26,34,0.5); display: flex; flex-direction: column; justify-content: flex-end">
+<div role="dialog" aria-modal="true" aria-labelledby="withdraw-title" style="position: relative; background: #FFFFFF; border-radius: 20px 20px 0 0; padding: 22px 20px 26px; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; top: 12px; right: 16px; z-index: 3; width: 24px; height: 24px; border-radius: 999px; background: #C2410C; color: #FFFFFF; font: 700 12px/24px 'Noto Sans KR', sans-serif; text-align: center; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">2</span></sc-if>
+<h2 id="withdraw-title" style="margin: 0; font-size: 19px; font-weight: 700">사용 통계 동의를 철회할까요?</h2>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.6; color: #2B333D">
+<li>지금부터 화면·메뉴 기록을 보내지 않아요.</li>
+<li>지금까지 모은 내 사용 기록은 내일 지워요. 지운 기록은 되돌릴 수 없어요.</li>
+<li>'내 활동'의 접속한 날과 많이 본 구단이 비어 보여요. 다시 켜도 지운 기간은 채워지지 않아요.</li>
+<li>거래·배당 기록과 리그 순위는 그대로예요.</li>
+</ul>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button type="button" onClick="{{cancel}}" style="min-height: 52px; border: 0; border-radius: 14px; background: #E9ECF1; color: #141A22; font: 700 15px 'Noto Sans KR', sans-serif; cursor: pointer">취소</button>
+<button type="button" onClick="{{confirm}}" style="min-height: 52px; border: 0; border-radius: 14px; background: #B3261E; color: #FFFFFF; font: 700 15px 'Noto Sans KR', sans-serif; cursor: pointer">철회하고 지우기</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"markers":{"editor":"boolean","default":true},"startAsking":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { on: true, asking: !!props.startAsking };
+  }
+  renderVals() {
+    const { on, asking } = this.state;
+    return {
+      checked: on ? 'true' : 'false',
+      off: !on,
+      asking,
+      statusText: on ? '동의함 · 언제든 철회할 수 있어요' : '동의 안 함 · 다시 켤 수 있어요',
+      trackColor: on ? '#2B59D9' : '#B7BEC9',
+      knobSide: on ? 'flex-end' : 'flex-start',
+      toggle: () => (on ? this.setState({ asking: true }) : this.setState({ on: true })),
+      cancel: () => this.setState({ asking: false }),
+      confirm: () => this.setState({ on: false, asking: false }),
+      showMarkers: this.props.markers ?? true
+    };
+  }
+}
+</script>
+</body>
+</html>
