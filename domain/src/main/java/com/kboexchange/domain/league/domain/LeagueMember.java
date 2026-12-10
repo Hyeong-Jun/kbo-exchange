@@ -89,6 +89,11 @@ public class LeagueMember {
         this.cash -= amount;
     }
 
+    /** 리그장 역할을 바꾼다. 리그장이 탈퇴할 때 넘겨받는 사람은 OWNER 로, 떠나는 사람은 MEMBER 로. */
+    public void changeRole(LeagueRole newRole) {
+        this.role = Objects.requireNonNull(newRole, "newRole");
+    }
+
     /** 매도 대금(또는 배당)을 넣는다. */
     public void deposit(long amount) {
         if (amount < 0) {

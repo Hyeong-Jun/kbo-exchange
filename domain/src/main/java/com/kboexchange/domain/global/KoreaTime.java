@@ -21,6 +21,11 @@ public final class KoreaTime {
         return instant.atZone(KST).toLocalDate();
     }
 
+    /** 주어진 시각이 속한 한국 날짜의 00:00 시각(UTC Instant). '어제까지 탈퇴한 사람' 같은 날짜 경계에 쓴다. */
+    public static Instant startOfDay(Instant instant) {
+        return dateOf(instant).atStartOfDay(KST).toInstant();
+    }
+
     /** 한국 시간 기준으로 달을 뺀 시각. 보관 기간(예: 로그인 기록 3개월) 계산에 쓴다. */
     public static Instant minusMonths(Instant instant, long months) {
         ZonedDateTime kst = instant.atZone(KST);

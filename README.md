@@ -53,6 +53,13 @@ analytics/  사용자 행동 분석 수집
    .\gradlew.bat :batch:bootRun   # 스케줄러, http://localhost:8081/actuator/health
    ```
 
+   batch 서버의 정기 작업(한국 시간):
+
+   | 시각 | 작업 | 내용 |
+   | --- | --- | --- |
+   | 매일 03:30 | `WithdrawnUserPurgeJob` | 어제까지 탈퇴한 사용자의 거래·동의 기록과 계정을 지운다(`docs/api/home.md` '탈퇴 처리') |
+   | 매일 04:10 | `LoginLogPurgeJob` | 3개월 지난 로그인 기록을 지운다(`docs/api/auth.md` '로그인 기록') |
+
 ## 테스트
 
 ```powershell

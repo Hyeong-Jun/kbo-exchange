@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface LeagueRepository extends JpaRepository<League, Long> {
@@ -19,4 +20,10 @@ public interface LeagueRepository extends JpaRepository<League, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from League l where l.id = :id")
     Optional<League> findByIdForUpdate(@Param("id") Long id);
+
+    /** 이 사람이 리그장인 리그들. 탈퇴 때 넘기거나 지울 대상. */
+    List<League> findByOwnerUserId(Long ownerUserId);
+
+    /** 삭제 배치가 지우기 전에 확인한다. 아직 리그장이면 tb_leagues.owner_user_id FK(RESTRICT)에 걸린다. */
+    boolean existsByOwnerUserId(Long ownerUserId);
 }

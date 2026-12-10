@@ -4,6 +4,7 @@ import com.kboexchange.domain.league.domain.LeagueMember;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -32,4 +33,9 @@ public interface LeagueMemberRepository extends JpaRepository<LeagueMember, Long
 
     /** 리그의 멤버들. 들어온 순서. */
     List<LeagueMember> findByLeagueIdOrderByJoinedAtAsc(Long leagueId);
+
+    /** 탈퇴 삭제 배치용. 보유·주문은 FK CASCADE 로 함께 지워지지만 배치는 먼저 명시적으로 지운다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from LeagueMember m where m.userId = :userId")
+    int deleteByUserId(@Param("userId") Long userId);
 }

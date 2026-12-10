@@ -21,6 +21,10 @@ public interface TeamPriceRepository extends JpaRepository<TeamPrice, Long> {
 
     Optional<TeamPrice> findByTeamIdAndGameId(Long teamId, Long gameId);
 
+    /** 모든 구단의 지금 기준가(구단마다 가장 최근 행). 총자산·순위 계산용. 쿼리 한 번. */
+    @Query("select p from TeamPrice p where p.id in (select max(p2.id) from TeamPrice p2 group by p2.teamId)")
+    List<TeamPrice> findLatestPerTeam();
+
     /** 마지막으로 정산된 경기일(개막가 제외). 시세 화면의 '기준 시각'. */
     @Query("select max(p.priceDate) from TeamPrice p where p.gameId is not null")
     Optional<LocalDate> findLastSettledPriceDate();

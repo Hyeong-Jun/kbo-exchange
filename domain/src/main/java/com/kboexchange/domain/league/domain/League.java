@@ -73,6 +73,11 @@ public class League {
         return memberCount >= maxMembers;
     }
 
+    /** 리그장을 넘긴다. 리그장이 탈퇴하면 가장 오래된 멤버가 받는다(MY-01 ④). */
+    public void transferOwnershipTo(Long newOwnerUserId) {
+        this.ownerUserId = Objects.requireNonNull(newOwnerUserId, "newOwnerUserId");
+    }
+
     public Long getId() {
         return id;
     }

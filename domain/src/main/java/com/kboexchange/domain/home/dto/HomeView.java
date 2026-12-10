@@ -1,0 +1,79 @@
+package com.kboexchange.domain.home.dto;
+
+import com.kboexchange.domain.home.domain.SeasonState;
+import com.kboexchange.domain.home.domain.TodayGamesState;
+import com.kboexchange.domain.league.domain.RankBasis;
+import com.kboexchange.domain.market.domain.GameStatus;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * GET /api/home 응답 재료(docs/api/home.md '홈 응답'). 홈의 모든 숫자는 고른 리그 기준이다(HOME-01 ①).
+ *
+ * @param lastSettlement 어제 정산 요약. 정산 기록(5단계) 전까지는 null
+ * @param daysToOpening  개막까지 남은 날. 시즌 구분이 정해지기 전까지는 null
+ */
+public record HomeView(Instant serverTime,
+                       LeagueInfo league,
+                       Assets assets,
+                       TodayGames todayGames,
+                       List<HoldingRow> holdings,
+                       LastSettlement lastSettlement,
+                       SeasonState seasonState,
+                       Integer daysToOpening) {
+
+    public record LeagueInfo(Long leagueId, String name, long memberCount) {
+    }
+
+    /**
+     * 총자산 카드(HOME-01 ②).
+     *
+     * @param rankAsOf 순위 기준일. LIVE 면 null
+     */
+    public record Assets(long cash,
+                         long holdingsValue,
+                         long totalAssets,
+                         long initialCash,
+                         BigDecimal returnPct,
+                         int rank,
+                         RankBasis rankBasis,
+                         LocalDate rankAsOf) {
+    }
+
+    /**
+     * 오늘 경기(HOME-01 ③).
+     *
+     * @param firstStartsAt 취소되지 않은 경기 중 가장 이른 시작 시각. 경기가 없으면 null
+     */
+    public record TodayGames(LocalDate kstDate, TodayGamesState state, Instant firstStartsAt, List<Game> games) {
+    }
+
+    /** 오늘 경기 한 줄. 내가 가진 구단은 화면이 굵게 쓴다. */
+    public record Game(Long gameId,
+                       Instant startsAt,
+                       Long homeTeamId,
+                       String homeShortName,
+                       Long awayTeamId,
+                       String awayShortName,
+                       GameStatus status,
+                       boolean iHoldHome,
+                       boolean iHoldAway) {
+    }
+
+    /** 내 보유 한 줄(HOME-01 ④). 평가액 큰 순서. 등락은 직전 기준가 대비(시세 목록과 같은 값). */
+    public record HoldingRow(Long teamId,
+                             String shortName,
+                             int qty,
+                             long price,
+                             long valuation,
+                             BigDecimal changePct,
+                             long changeAmount) {
+    }
+
+    /** 어제 정산(HOME-01 ⑤). 5단계가 채운다. */
+    public record LastSettlement(LocalDate kstDate, long priceChange, long dividend, long total, String state) {
+    }
+}

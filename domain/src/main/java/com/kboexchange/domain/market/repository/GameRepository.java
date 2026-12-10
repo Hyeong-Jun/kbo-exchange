@@ -26,6 +26,9 @@ public interface GameRepository extends JpaRepository<Game, Long> {
                                     @Param("from") LocalDate from,
                                     @Param("to") LocalDate to);
 
+    /** 그 시즌 연도에 경기가 하나라도 있는지. 홈의 개막 전/시즌 중 구분(시즌 구분이 정해지기 전 임시 기준). */
+    boolean existsBySeasonYear(int seasonYear);
+
     /** 어떤 상태이면서 아직 정산되지 않은 경기(예: 중단된 경기). 날짜와 상관없이 마감을 이어 가는 데 쓴다. */
     List<Game> findByStatusAndSettledAtIsNull(GameStatus status);
 

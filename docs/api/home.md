@@ -37,7 +37,7 @@
   },
   "todayGames": {
     "kstDate": "2026-04-06",
-    "state": "BEFORE_FIRST" | "IN_PROGRESS" | "SETTLING" | "NO_GAME",
+    "state": "BEFORE_FIRST" | "IN_PROGRESS" | "SETTLING" | "DONE" | "NO_GAME",
     "firstStartsAt": "2026-04-06T09:30:00Z" | null,
     "games": [
       { "gameId": 10, "startsAt": "2026-04-06T09:30:00Z", "homeTeamId": 1, "homeShortName": "LG", "awayTeamId": 2, "awayShortName": "두산", "status": "SCHEDULED", "iHoldHome": true, "iHoldAway": false }
@@ -61,7 +61,7 @@
 - `returnPct` = (`totalAssets` ÷ `initialCash` − 1) × 100, 소수 둘째 자리 반올림. `initialCash`는 `tb_league_members.initial_cash`.
 - `rank`는 순위 API와 같은 계산(아래). 홈 카드와 LEG-01 순위가 항상 같아야 한다(LEG-01 완료 기준).
 - `holdings`는 평가액 큰 순서. `changePct`, `changeAmount`는 4단계 `GET /api/teams` 행과 같은 값(직전 기준가 대비).
-- `todayGames.state`: 오늘(KST) 경기가 없으면 `NO_GAME`, 모두 시작 전이면 `BEFORE_FIRST`, 하나라도 시작했고 미정산·미취소 경기가 있으면 `IN_PROGRESS`(경기 중) 또는 `SETTLING`(모두 FINAL인데 미정산), 취소 경기는 세지 않는다. 판정은 4단계 `TradingHaltService`와 같은 규칙을 쓴다.
+- `todayGames.state`: 오늘(KST) 경기가 없으면 `NO_GAME`, 모두 시작 전이면 `BEFORE_FIRST`, 하나라도 시작했고 미정산·미취소 경기가 있으면 `IN_PROGRESS`(경기 중) 또는 `SETTLING`(모두 FINAL인데 미정산), 모두 정산됐으면 `DONE`. 취소 경기는 세지 않는다. 판정은 4단계 `TradingHaltService`와 같은 규칙을 쓴다. 자세한 순서는 아래 '구현에서 확정한 세부'.
 - `seasonState`, `daysToOpening`: 시즌 구분은 아직 정하지 않았다(CLAUDE.md '아직 정하지 않은 것'). 6단계에서는 `tb_games`에 올해(KST) 경기가 하나도 없으면 `PRE_SEASON`과 `daysToOpening: null`, 있으면 `IN_SEASON`으로 둔다. `OFF_SEASON`은 5단계 시즌 결정 뒤에 쓴다. **결정 필요**.
 - `lastSettlement`는 6단계에서 항상 null. 5단계가 `tb_settlements`(정산 기록)를 만들면 채운다.
 
@@ -113,6 +113,21 @@
 | `tb_rank_snapshots` | `id` BIGINT PK AI, `league_id` BIGINT FK CASCADE, `user_id` BIGINT FK CASCADE, `league_member_id` BIGINT FK CASCADE, `kst_date` DATE, `total_assets` BIGINT, `return_pct` DECIMAL(8,2), `rank_no` INT, `created_at` DATETIME(6) | UNIQUE(league_id, user_id, kst_date). 분석 설계가 요구하는 '일간 수익률·순위 스냅샷'. **6단계는 테이블만 만들고 쓰지 않는다. 5단계 정산 배치가 정산 뒤 리그마다 쓴다.** 조회는 `(league_id, kst_date)` 인덱스 |
 
 `tb_users.withdrawn_at`은 2단계 V2에 이미 있다.
+
+## 구현에서 확정한 세부 (백엔드 6단계)
+
+- **`todayGames.state`에 `DONE` 추가**: 오늘 경기가 모두 정산(또는 취소)된 뒤의 상태. 위 4개만으로는 '정산 끝, 다시 거래 가능'을 나타낼 수 없었다. 프런트 zod enum 에 `DONE`을 더하고 칩 문구(예: '오늘 정산 끝 · 거래 가능')를 정해야 한다. 판정 순서: 취소 아닌 경기가 없으면 `NO_GAME` → 하나도 시작 전이면 `BEFORE_FIRST` → 미정산 경기가 없으면 `DONE` → 미정산 중 FINAL 이 아닌 것이 있으면 `IN_PROGRESS`, 모두 FINAL 이면 `SETTLING`. 시작 여부는 거래 마감과 같이 `starts_at <= now`로 본다(상태가 SCHEDULED 라도).
+- `todayGames.games`에는 취소 경기도 들어간다(화면이 '취소'로 표시). `firstStartsAt`은 취소 아닌 경기 중 가장 이른 시작 시각.
+- `holdings`는 수량 0 행을 빼고 평가액 내림차순(같으면 teamId 오름차순)으로 서버가 정렬한다.
+- `league.memberCount`(홈·순위 모두)는 탈퇴하지 않은 멤버 수. `GET /api/leagues`의 memberCount 는 3단계 그대로 전체 행 수라 탈퇴자가 지워지는 다음 날까지 둘이 다를 수 있다(결정 필요: 3단계 쪽도 맞출지).
+- 순위 **SETTLED** 경로: 스냅샷의 `rank_no` 순서를 유지하되, 스냅샷 뒤 탈퇴한 사람은 빼고, 스냅샷 뒤 들어온 멤버는 뒤에 `0.00%`로 붙인 뒤(기준가는 정산 때만 바뀌므로 정확히 0) 1부터 다시 번호를 매긴다. `rankChange`는 `asOf − 7일` 스냅샷이 있을 때만 `지난 순위 − 지금 순위`.
+- 순위 **LIVE** 경로의 정렬 키: `returnPct` 내림차순 → `joinedAt` 오름차순 → `userId` 오름차순.
+- `assets.returnPct`는 항상 지금 값(LIVE 식)이고, `assets.rank`/`rankBasis`/`rankAsOf`는 순위 API와 같은 계산이다. 정산 직후 스냅샷 수익률과 지금 수익률은 같다.
+- 오류 코드: 없는 리그 404 `LEAGUE_NOT_FOUND`, 멤버 아님 403 `NOT_LEAGUE_MEMBER`, `leagueId` 없음 400 `INVALID_REQUEST`(3·4단계와 같은 핸들러).
+- **세션 삭제 방법**: `AuthenticatedUser`가 `AuthenticatedPrincipal`을 구현해 `getName()`이 사용자 ID 문자열을 돌려주고, Spring Session 이 그 값을 `tb_spring_session.PRINCIPAL_NAME`에 적는다. 탈퇴 때 `FindByIndexNameSessionRepository.findByPrincipalName(userId)`로 모든 기기의 세션을 지운다. 순서는 DB 탈퇴 → 지금 요청 세션 무효화(응답에 SESSION 쿠키 삭제) → 나머지 세션 삭제.
+- 탈퇴 즉시 단계에서 떠나는 사람의 멤버 행은 남고(다음 날 배치가 지운다) 역할만 `MEMBER`로 바뀐다. 넘겨받는 사람은 탈퇴하지 않은 멤버 중 `joined_at`이 가장 빠른 사람. 혼자 남은 리그를 지울 때 그 리그가 `last_league_id`였으면 함께 비운다.
+- 삭제 배치는 사용자마다 트랜잭션 하나(`TransactionTemplate`). 아직 리그장이면 그 사람만 건너뛰고 경고 로그. 삭제 순서: 주문 → 보유 → 스냅샷 → 멤버 → 이 사람이 만든 초대 → 사용 통계 동의 → 약관 동의 → 다른 사람의 `invited_by` 비움 → 사용자 행. `tb_users` FK CASCADE 로도 지워지지만 무엇을 지우는지 코드에 남긴다.
+- 테이블 `tb_rank_snapshots`에 `user_id` 인덱스를 더했다(삭제 배치용).
 
 ## 프런트 화면
 

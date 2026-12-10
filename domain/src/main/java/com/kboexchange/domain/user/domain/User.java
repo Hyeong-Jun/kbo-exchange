@@ -84,6 +84,16 @@ public class User {
         this.lastLeagueId = leagueId;
     }
 
+    /**
+     * 탈퇴 표시(MY-01 ④). 즉시 순위에서 빠지고, 다음 날 배치가 행을 지운다.
+     * 이미 탈퇴했으면 처음 시각을 유지한다(두 번 눌러도 삭제일이 미뤄지지 않게).
+     */
+    public void withdraw(Instant now) {
+        if (this.withdrawnAt == null) {
+            this.withdrawnAt = Objects.requireNonNull(now, "now");
+        }
+    }
+
     public Long getId() {
         return id;
     }
