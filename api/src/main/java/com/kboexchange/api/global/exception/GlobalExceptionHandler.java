@@ -1,5 +1,11 @@
 package com.kboexchange.api.global.exception;
 
+import com.kboexchange.domain.league.domain.AlreadyLeagueMemberException;
+import com.kboexchange.domain.league.domain.InvalidLeagueNameException;
+import com.kboexchange.domain.league.domain.InviteNotFoundException;
+import com.kboexchange.domain.league.domain.LeagueFullException;
+import com.kboexchange.domain.league.domain.LeagueNotFoundException;
+import com.kboexchange.domain.league.domain.NotLeagueMemberException;
 import com.kboexchange.domain.user.domain.RequiredAgreementMissingException;
 import com.kboexchange.domain.user.domain.UserNotFoundException;
 import org.slf4j.Logger;
@@ -32,6 +38,45 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvalidRequest(Exception e) {
         return ResponseEntity.badRequest()
                 .body(new ErrorResponse("INVALID_REQUEST", "요청 내용이 올바르지 않아요."));
+    }
+
+    // ---- 리그(docs/api/league.md) ----
+
+    @ExceptionHandler(InvalidLeagueNameException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidLeagueName(InvalidLeagueNameException e) {
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse("INVALID_LEAGUE_NAME", "리그 이름은 2~20자로 적어 주세요."));
+    }
+
+    @ExceptionHandler(LeagueNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleLeagueNotFound(LeagueNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErrorResponse("LEAGUE_NOT_FOUND", "리그를 찾을 수 없어요."));
+    }
+
+    @ExceptionHandler(NotLeagueMemberException.class)
+    public ResponseEntity<ErrorResponse> handleNotLeagueMember(NotLeagueMemberException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ErrorResponse("NOT_LEAGUE_MEMBER", "이 리그의 멤버만 볼 수 있어요."));
+    }
+
+    @ExceptionHandler(InviteNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleInviteNotFound(InviteNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErrorResponse("INVITE_NOT_FOUND", "초대 코드가 올바르지 않아요. 다시 확인해 주세요."));
+    }
+
+    @ExceptionHandler(LeagueFullException.class)
+    public ResponseEntity<ErrorResponse> handleLeagueFull(LeagueFullException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse("LEAGUE_FULL", "이 리그는 정원이 다 찼어요."));
+    }
+
+    /** 이미 멤버면 프런트가 바로 그 리그로 갈 수 있게 leagueId 를 함께 준다. */
+    @ExceptionHandler(AlreadyLeagueMemberException.class)
+    public ResponseEntity<AlreadyMemberErrorResponse> handleAlreadyLeagueMember(AlreadyLeagueMemberException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new AlreadyMemberErrorResponse("ALREADY_MEMBER", "이미 참여하고 있는 리그예요.", e.getLeagueId()));
     }
 
     /** 세션은 살아 있는데 계정이 없는 경우(삭제 배치 뒤). 다시 로그인하게 한다. */

@@ -24,8 +24,29 @@
 | `POST /api/invites/{code}/join` | | 201 `{ "leagueId": 1 }`. 가득 찼으면 409 `LEAGUE_FULL`, 이미 멤버면 409 `ALREADY_MEMBER`(leagueId 포함), 없는 코드 404 |
 | `PUT /api/me/last-league` | `{ "leagueId": 1 }` | 204. 멤버가 아닌 리그면 403 |
 
-- 로그인 안 한 사람이 `/invite/{code}`에 오면 프런트가 `/login?next=/invite/{code}`로 보내고, 가입(USR-01) 뒤 `next`로 돌아와 참여한다(USR-01 ④ "초대 링크로 왔으면 그 리그로").
-- 초대 코드는 대문자·숫자 8자(혼동 글자 `0 O 1 I` 제외), 암호학적 난수. 유일 제약 충돌 시 재생성.
+- 로그인 안 한 사람이 `/invite/{code}`에 오면 프런트가 `/login?next=/invite/{code}`로 보내고, 가입(USR-01) 뒤 `next`로 돌아와 참여한다(USR-01 ④ "초대 링크로 왔으면 그 리그로"). `next`는 `GET /api/auth/kakao?next=…`가 세션에 기억하고 가입 응답의 `next`로 돌아온다.
+- 초대 코드는 대문자·숫자 8자(혼동 글자 `0 O 1 I` 제외), 암호학적 난수. 유일 제약 충돌 시 재생성. 소문자로 넣어도 같은 코드로 본다. 코드 모양이 아닌 값(길이·글자가 다름)도 404 `INVITE_NOT_FOUND`로 답한다.
+
+### 구현에서 확정한 세부
+
+- **리그를 만들거나 참여하면 서버가 `tb_users.last_league_id`를 그 리그로 바꾼다.** 프런트가 바로 `PUT /api/me/last-league`를 또 불러도 무해하다.
+- **정원 상한은 설정값** `app.league.max-members`(기본 20)이고, 리그를 만들 때 `tb_leagues.max_members`에 복사한다. 설정을 바꿔도 이미 있는 리그의 정원은 그대로다.
+- **정원 경합**: 참여 트랜잭션은 리그 행을 `SELECT … FOR UPDATE`로 잠근 뒤 멤버 수를 세고 넣는다. 같은 리그에 동시에 들어오는 요청은 줄을 선다. 같은 사람의 중복 참여는 `UNIQUE(league_id, user_id)`가 마지막으로 막는다.
+- `users.invited_by`는 첫 초대만 남기고, 자기 코드로 자기가 들어오는 경우(이미 멤버라 거절됨)는 남기지 않는다.
+- 오류 코드(모두 `{ code, message }`, `ALREADY_MEMBER`만 `leagueId` 추가):
+
+  | 상태 | code | 언제 |
+  | --- | --- | --- |
+  | 400 | `INVALID_LEAGUE_NAME` | 이름이 앞뒤 공백 제거 뒤 2~20자가 아님 |
+  | 400 | `INVALID_REQUEST` | 본문이 없거나 필드가 빠짐(`name` 공백만, `leagueId` 없음) |
+  | 401 | `UNAUTHORIZED` | 로그인 필요(초대 미리보기 제외) |
+  | 403 | `NOT_LEAGUE_MEMBER` | 멤버가 아닌 리그 상세·초대 만들기·`last-league` |
+  | 404 | `LEAGUE_NOT_FOUND` | 없는 리그 ID |
+  | 404 | `INVITE_NOT_FOUND` | 없는 초대 코드 |
+  | 409 | `LEAGUE_FULL` | 정원 도달 |
+  | 409 | `ALREADY_MEMBER` | 이미 멤버. 본문에 `leagueId` |
+
+- FK 정리 규칙: 리그를 지우면 멤버·초대는 CASCADE, 다른 사용자의 `last_league_id`는 SET NULL. 사용자를 지우면 그 사람의 멤버 행·초대 행은 CASCADE, 그가 만든 초대로 들어온 멤버의 `invite_id`는 SET NULL. `tb_leagues.owner_user_id`는 RESTRICT라 리그장을 지우기 전에 리그장을 넘기거나 리그를 지워야 한다(탈퇴 배치, 6단계).
 
 ## 테이블 (Flyway V3)
 
@@ -34,7 +55,7 @@
 | `tb_leagues` | `id` BIGINT PK AI, `name` VARCHAR(20) NOT NULL, `owner_user_id` BIGINT NOT NULL FK users, `max_members` INT NOT NULL DEFAULT 20, `created_at` DATETIME(6) NOT NULL | |
 | `tb_league_members` | `id` BIGINT PK AI, `league_id` BIGINT NOT NULL FK, `user_id` BIGINT NOT NULL FK, `role` VARCHAR(10) NOT NULL (`OWNER`,`MEMBER`), `invite_id` BIGINT NULL FK invites, `initial_cash` BIGINT NOT NULL, `cash` BIGINT NOT NULL, `joined_at` DATETIME(6) NOT NULL, UNIQUE(league_id, user_id) | `cash`는 현재 현금. 4단계 주문이 바꾼다. `initial_cash`는 수익률 분모(HOME-01 ②) |
 | `tb_league_invites` | `id` BIGINT PK AI, `league_id` BIGINT NOT NULL FK, `inviter_user_id` BIGINT NOT NULL FK users, `code` VARCHAR(8) NOT NULL UNIQUE, `created_at` DATETIME(6) NOT NULL | 공유 버튼을 누른 횟수 = 행 수. 분석의 `invite_share`와 잇는다 |
-| `tb_users` 변경 | `last_league_id` BIGINT NULL 추가 | HOME-01 ① |
+| `tb_users` 변경 | `last_league_id` BIGINT NULL 추가, FK leagues ON DELETE SET NULL | HOME-01 ① |
 
 ## 프런트 화면 (3단계 범위)
 

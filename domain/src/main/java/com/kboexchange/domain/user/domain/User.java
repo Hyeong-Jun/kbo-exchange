@@ -38,6 +38,10 @@ public class User {
     @Column(name = "invited_by")
     private Long invitedBy;
 
+    /** 마지막으로 본 리그 ID(HOME-01 ①). 리그가 지워지면 DB가 비운다. */
+    @Column(name = "last_league_id")
+    private Long lastLeagueId;
+
     /** 가입 시각(UTC). */
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -65,6 +69,21 @@ public class User {
         return withdrawnAt != null;
     }
 
+    /**
+     * 초대 코드로 리그에 들어왔을 때 초대한 사람을 남긴다. 첫 초대만 남기고, 이미 값이 있으면 바꾸지 않는다.
+     * 자기 초대 코드로 자기가 들어오는 경우는 남기지 않는다.
+     */
+    public void rememberInvitedBy(Long inviterUserId) {
+        if (this.invitedBy == null && inviterUserId != null && !inviterUserId.equals(this.id)) {
+            this.invitedBy = inviterUserId;
+        }
+    }
+
+    /** 마지막으로 본 리그를 바꾼다. 멤버인지는 서비스가 확인한다. */
+    public void rememberLastLeague(Long leagueId) {
+        this.lastLeagueId = leagueId;
+    }
+
     public Long getId() {
         return id;
     }
@@ -83,6 +102,10 @@ public class User {
 
     public Long getInvitedBy() {
         return invitedBy;
+    }
+
+    public Long getLastLeagueId() {
+        return lastLeagueId;
     }
 
     public Instant getCreatedAt() {

@@ -6,6 +6,6 @@ import org.springframework.context.annotation.Configuration;
 
 /** app.* 설정을 record 로 묶어 주입한다. */
 @Configuration
-@EnableConfigurationProperties(TermsProperties.class)
+@EnableConfigurationProperties({AppProperties.class, TermsProperties.class})
 public class AppPropertiesConfig {
 }

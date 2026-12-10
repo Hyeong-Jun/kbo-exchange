@@ -47,9 +47,14 @@ spring:
             user-name-attribute: id
 
 app:
+  # 프런트 출처. 초대 링크 {base-url}/invite/{code} 와 카카오 Redirect URI 의 바탕. 환경 변수 APP_BASE_URL.
+  base-url: ${APP_BASE_URL:http://localhost:3000}
   terms:
     # 현재 약관 버전. 바뀌면 가입 화면이 이 값을 받아 함께 보낸다.
     version: "2026-12-01"
+  league:
+    # 새 리그의 정원(docs/screens.md 핵심 규칙 '2~20명'). 리그를 만들 때 tb_leagues.max_members 에 복사한다.
+    max-members: 20
 
 server:
   port: 8080
