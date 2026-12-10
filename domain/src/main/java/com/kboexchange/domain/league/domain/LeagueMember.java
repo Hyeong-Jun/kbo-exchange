@@ -78,6 +78,25 @@ public class LeagueMember {
                 initialCash, now);
     }
 
+    /** 매수 대금을 뺀다. 잔액이 모자라면 예외(서비스가 먼저 거절하므로 보통 닿지 않는다). */
+    public void withdraw(long amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("금액은 0 이상이어야 합니다: " + amount);
+        }
+        if (cash < amount) {
+            throw new IllegalStateException("현금이 모자랍니다: cash=" + cash + ", 요청=" + amount);
+        }
+        this.cash -= amount;
+    }
+
+    /** 매도 대금(또는 배당)을 넣는다. */
+    public void deposit(long amount) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("금액은 0 이상이어야 합니다: " + amount);
+        }
+        this.cash += amount;
+    }
+
     public Long getId() {
         return id;
     }

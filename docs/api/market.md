@@ -41,6 +41,20 @@
 | `tb_holdings` | `id` BIGINT PK AI, `league_member_id` FK, `team_id` FK, `qty` INT, `avg_buy_price` BIGINT, `updated_at` | UNIQUE(league_member_id, team_id). qty 0이 되면 행을 지운다 |
 | `tb_orders` | `id` BIGINT PK AI, `client_order_id` CHAR(36), `league_id` FK, `user_id` FK, `league_member_id` FK, `team_id` FK, `side` VARCHAR(4), `qty` INT, `price` BIGINT(요청 시점 기준가), `amount` BIGINT, `status` VARCHAR(8) (`FILLED`,`REJECTED`), `reject_reason` VARCHAR(20) NULL, `cash_after` BIGINT NULL, `qty_after` INT NULL, `created_at` | UNIQUE(client_order_id). 거절도 저장(분석의 퍼널·거절률) |
 
+## 구현에서 확정한 세부 (백엔드 4단계)
+
+- 오류 코드(공통 `{ code, message }`): `TEAM_NOT_FOUND`(404, 없는 구단), `NOT_LEAGUE_MEMBER`(403, 리그 멤버 아님. `GET /api/teams?leagueId=`에 멤버가 아닌 리그를 줘도 같다), `INVALID_REQUEST`(400, 본문·쿼리 결손, `leagueId` 없는 구단 상세, UUID 아닌 `clientOrderId`), `PRICE_NOT_AVAILABLE`(409, 기준가 행이 없음 = 시즌 시작 전), `CLIENT_ORDER_ID_CONFLICT`(409, 다른 사용자가 쓴 `clientOrderId`).
+- 거절(`REJECTED`)은 오류가 아니라 결과라 200 이고 `tb_orders`에 남는다. `INVALID_QTY`(0 이하)도 API 400 이 아니라 거절 행으로 남긴다. `message`는 서버가 채운다(`RejectReason`).
+- 검사 순서: 수량 → 거래 마감 → `expectedPrice` → 잔액(매수)·보유(매도). 같은 `clientOrderId`는 저장된 행으로 응답하고 상태 코드도 저장된 결과를 따른다(체결 201, 거절 200).
+- 거래 마감 판정은 상태가 아니라 **시각**으로 한다: `starts_at <= now`면 `SCHEDULED`로 남아 있어도 마감(수집기가 늦어도 경기 시작이면 막힌다). `SUSPENDED`이면서 `settled_at IS NULL`인 경기는 날짜와 상관없이 그 두 구단을 마감한다(재개일로 `game_date`가 바뀌는 사이에도 열리지 않게). `haltReason`: 끝나지 않은 경기가 있으면 `IN_GAME`, 모두 `FINAL`이면 `SETTLING`, `final_at + 허용 시간 < now`면 `SETTLEMENT_DELAYED`. 허용 시간은 설정 `app.market.settlement-delay-allowance`(기본 30분).
+- `todayGame`: 오늘(KST) 경기 중 정산 안 된 첫 경기, 모두 끝났으면 마지막 경기(상태로 결과를 알 수 있게).
+- `recentGames`: 설정 `app.market.recent-game-days`(기본 10)개 날짜. 오늘 경기가 모두 정산·취소됐으면 오늘부터, 아니면 어제부터 거꾸로. 더블헤더는 그 날짜에 두 줄. `changePct`는 그 경기의 `tb_team_prices` 행이 있을 때만, `dividendPerShare`는 5단계 전까지 null.
+- `lastGame`: 정산 완료 또는 취소된 가장 최근 경기. `score`는 내 구단 점수를 앞에 둔다('3:5').
+- `holding.returnPct` = (기준가 − 평균 매수가) ÷ 평균 매수가 × 100, 소수 둘째 자리 반올림. `valuation` = 수량 × 기준가. 평균 매수가는 가중 평균을 1P 미만 내림.
+- `tb_team_prices`에 2026 시즌 개막가 10,000P 10행을 V4 가 넣는다(`price_date` 2026-01-01, `game_id` NULL). 5단계 '시즌 시작' 작업은 이미 있는 개막가를 다시 넣지 않아야 한다.
+- 인덱스 추가: `tb_games(status)`, `tb_team_prices(team_id, price_date)`, `tb_orders(league_member_id, created_at)`, `tb_orders(user_id, created_at)`. FK 정리: `tb_holdings`·`tb_orders`는 멤버·리그·사용자 삭제 시 CASCADE(탈퇴 다음 날 거래 기록 삭제 규칙), 구단은 RESTRICT.
+- `tb_games.double_header_no`는 TINYINT 그대로 두고 엔티티는 `byte`.
+
 ## 프런트 화면 (4단계 범위)
 
 - `/market` MKT-01: 정렬 3종(기기에 기억: localStorage), 구단 행(54px 이상), 경기 시작 시각이 지나면 타이머로 '경기 중 · 거래 정지'로 바뀜(serverTime 기준), 정산 지연 띠.

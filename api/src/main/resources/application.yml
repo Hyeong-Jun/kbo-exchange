@@ -55,6 +55,11 @@ app:
   league:
     # 새 리그의 정원(docs/screens.md 핵심 규칙 '2~20명'). 리그를 만들 때 tb_leagues.max_members 에 복사한다.
     max-members: 20
+  market:
+    # 경기 종료 뒤 이 시간이 지나도 정산이 안 끝나면 '정산 지연'(docs/screens.md MKT-02 정산 규칙).
+    settlement-delay-allowance: 30m
+    # 구단 상세 '최근 경기' 줄 수(경기 없는 날 포함).
+    recent-game-days: 10
 
 server:
   port: 8080

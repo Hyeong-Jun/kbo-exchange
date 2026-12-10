@@ -6,6 +6,9 @@ import com.kboexchange.domain.league.domain.InviteNotFoundException;
 import com.kboexchange.domain.league.domain.LeagueFullException;
 import com.kboexchange.domain.league.domain.LeagueNotFoundException;
 import com.kboexchange.domain.league.domain.NotLeagueMemberException;
+import com.kboexchange.domain.market.domain.PriceNotAvailableException;
+import com.kboexchange.domain.market.domain.TeamNotFoundException;
+import com.kboexchange.domain.order.domain.ClientOrderIdConflictException;
 import com.kboexchange.domain.user.domain.RequiredAgreementMissingException;
 import com.kboexchange.domain.user.domain.UserNotFoundException;
 import org.slf4j.Logger;
@@ -14,8 +17,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** 예외를 { code, message } 응답으로 바꾼다. 메시지는 사용자에게 보여 줄 한국어 문장이다. */
 @RestControllerAdvice
@@ -34,7 +39,8 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse("REQUIRED_AGREEMENT_MISSING", "필수 약관에 모두 동의해야 가입할 수 있어요."));
     }
 
-    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
+            MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ErrorResponse> handleInvalidRequest(Exception e) {
         return ResponseEntity.badRequest()
                 .body(new ErrorResponse("INVALID_REQUEST", "요청 내용이 올바르지 않아요."));
@@ -77,6 +83,27 @@ public class GlobalExceptionHandler {
     public ResponseEntity<AlreadyMemberErrorResponse> handleAlreadyLeagueMember(AlreadyLeagueMemberException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new AlreadyMemberErrorResponse("ALREADY_MEMBER", "이미 참여하고 있는 리그예요.", e.getLeagueId()));
+    }
+
+    // ---- 시세·주문(docs/api/market.md) ----
+
+    @ExceptionHandler(TeamNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleTeamNotFound(TeamNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErrorResponse("TEAM_NOT_FOUND", "구단을 찾을 수 없어요."));
+    }
+
+    /** 개막가가 아직 없다(시즌 시작 전). 주문을 받을 수 없다. */
+    @ExceptionHandler(PriceNotAvailableException.class)
+    public ResponseEntity<ErrorResponse> handlePriceNotAvailable(PriceNotAvailableException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse("PRICE_NOT_AVAILABLE", "아직 기준가가 없어요. 시즌이 시작되면 거래할 수 있어요."));
+    }
+
+    @ExceptionHandler(ClientOrderIdConflictException.class)
+    public ResponseEntity<ErrorResponse> handleClientOrderIdConflict(ClientOrderIdConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse("CLIENT_ORDER_ID_CONFLICT", "주문 번호가 겹쳤어요. 시트를 다시 열어 주세요."));
     }
 
     /** 세션은 살아 있는데 계정이 없는 경우(삭제 배치 뒤). 다시 로그인하게 한다. */

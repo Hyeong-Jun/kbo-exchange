@@ -1,7 +1,11 @@
 package com.kboexchange.domain.league.repository;
 
 import com.kboexchange.domain.league.domain.LeagueMember;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -9,6 +13,15 @@ import java.util.Optional;
 public interface LeagueMemberRepository extends JpaRepository<LeagueMember, Long> {
 
     Optional<LeagueMember> findByLeagueIdAndUserId(Long leagueId, Long userId);
+
+    /**
+     * 멤버 행을 잠그고 읽는다(SELECT ... FOR UPDATE). 주문 처리에서 쓴다:
+     * 같은 사람의 동시 주문이 잔고를 두 번 쓰지 못하게 멤버 행 하나를 두고 줄을 선다. 트랜잭션 안에서만 부른다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from LeagueMember m where m.leagueId = :leagueId and m.userId = :userId")
+    Optional<LeagueMember> findByLeagueIdAndUserIdForUpdate(@Param("leagueId") Long leagueId,
+                                                            @Param("userId") Long userId);
 
     boolean existsByLeagueIdAndUserId(Long leagueId, Long userId);
 
