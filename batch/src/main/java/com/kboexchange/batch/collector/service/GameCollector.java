@@ -41,6 +41,9 @@ import java.util.stream.Collectors;
  *       1번 알린다(SEASON_OPENING_MISSING).</li>
  *   <li>tb_teams.code 로 매핑되지 않는 구단이 있는 경기(올스타전 등)는 저장하지 않고 INFO 로그만 남긴다.</li>
  *   <li>정산된 경기는 고치지 않는다. 출처 값이 정산 값과 다르면 WARN 로그.</li>
+ *   <li>운영자가 수동으로 취소한 경기는 출처가 같은 날(KST)로 무엇을 주든 고치지 않는다. 출처가 계속 중단·진행으로 줘도
+ *       거래가 다시 막히지 않게 하려는 것이다. 출처가 다른 날로 옮기면 다시 치르는 경기로 보고 수동 취소 표시를 지운 뒤
+ *       새 일정으로 받는다.</li>
  *   <li>서스펜디드 보호: 시작한 적이 있는 경기(진행 중·중단으로 저장됐거나 점수가 있음)가 종료·취소가 아닌 채로
  *       다른 날(KST)로 옮겨지거나 출처가 SUSPENDED 를 주면 SUSPENDED 로 두고 일정만 재개 일정으로 바꾼다. 날짜가 옮겨지는
  *       순간 거래가 열려 중단 시점 점수를 보고 사는 일을 막는다(거래 마감은 미정산 SUSPENDED 를 날짜와 상관없이 막는다).
@@ -195,11 +198,23 @@ public class GameCollector {
             return Change.IGNORED;
         }
 
+        boolean dateMoved = !gameDate.equals(game.getGameDate());
+        if (game.isManuallyCanceled()) {
+            if (!dateMoved) {
+                if (sg.status() != GameStatus.CANCELED) {
+                    log.info("운영자가 취소한 경기라 출처 상태를 반영하지 않는다: gameId={}, 출처 {} {}:{}",
+                            game.getId(), sg.status(), sg.homeScore(), sg.awayScore());
+                }
+                return Change.IGNORED;
+            }
+            game.clearManualCancel(now); // 다른 날로 옮겨졌다 = 다시 치르는 경기. 새 일정으로 받는다
+            log.info("운영자가 취소한 경기를 출처가 {}로 옮겼다. 새 일정으로 받는다: gameId={}", gameDate, game.getId());
+        }
+
         GameStatus before = game.getStatus();
         GameStatus target = sg.status();
         Integer homeScore = sg.homeScore();
         Integer awayScore = sg.awayScore();
-        boolean dateMoved = !gameDate.equals(game.getGameDate());
         if (game.hasEverStarted() && target != GameStatus.FINAL && target != GameStatus.CANCELED) {
             if (dateMoved || target == GameStatus.SUSPENDED) {
                 target = GameStatus.SUSPENDED; // 서스펜디드 보호: 재개 경기가 정산될 때까지 거래를 막는다

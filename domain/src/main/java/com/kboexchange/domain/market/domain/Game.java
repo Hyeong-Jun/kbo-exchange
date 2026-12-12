@@ -77,6 +77,10 @@ public class Game {
     @Column(name = "settled_at")
     private Instant settledAt;
 
+    /** 운영자가 수동으로 취소한 시각(UTC). 있으면 수집기가 출처의 같은 날 상태로 되돌리지 않는다. */
+    @Column(name = "manual_canceled_at")
+    private Instant manualCanceledAt;
+
     @Column(name = "source", length = 20)
     private String source;
 
@@ -158,6 +162,7 @@ public class Game {
         } else {
             this.homeScore = newHomeScore;
             this.awayScore = newAwayScore;
+            this.manualCanceledAt = null; // 취소가 아니게 되면 수동 취소 표시도 의미가 없다
         }
         if (newStatus == GameStatus.FINAL) {
             if (this.finalAt == null) {
@@ -167,6 +172,28 @@ public class Game {
             this.finalAt = null;
         }
         this.updatedAt = now;
+    }
+
+    /**
+     * 운영자가 수동으로 취소한다. 수집기는 출처가 경기를 다른 날로 옮길 때까지 이 취소를 바꾸지 않는다
+     * (출처가 중단·진행으로 계속 보내도 거래가 다시 막히지 않게).
+     *
+     * @throws IllegalStateException 정산이 끝난 경기
+     */
+    public void cancelManually(Instant now) {
+        applyStatus(GameStatus.CANCELED, null, null, now);
+        this.manualCanceledAt = now;
+    }
+
+    /** 출처가 수동 취소된 경기를 다른 날로 옮겼다(다시 치르는 경기). 수동 취소 표시를 지워 수집기가 다시 고치게 한다. */
+    public void clearManualCancel(Instant now) {
+        requireNotSettled();
+        this.manualCanceledAt = null;
+        this.updatedAt = now;
+    }
+
+    public boolean isManuallyCanceled() {
+        return manualCanceledAt != null;
     }
 
     /** 정산 완료 표시. 정산 트랜잭션 안에서만 부른다. */

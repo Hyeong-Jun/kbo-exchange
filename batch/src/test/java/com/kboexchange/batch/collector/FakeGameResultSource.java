@@ -17,6 +17,7 @@ public class FakeGameResultSource implements GameResultSource {
     public static final String NAME = "fake";
 
     private final List<SourceGame> games = new ArrayList<>();
+    private int fetchCount;
 
     @Override
     public String name() {
@@ -25,7 +26,13 @@ public class FakeGameResultSource implements GameResultSource {
 
     @Override
     public synchronized List<SourceGame> fetch(LocalDate fromKst, LocalDate toKst) {
+        fetchCount++;
         return List.copyOf(games);
+    }
+
+    /** 지금까지 fetch 가 불린 횟수(컨텍스트가 테스트끼리 공유되므로 차이로 본다). */
+    public synchronized int fetchCount() {
+        return fetchCount;
     }
 
     public synchronized void set(SourceGame... next) {

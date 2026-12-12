@@ -14,3 +14,15 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 }
+
+// 시즌 시뮬레이터(배당 밸런스 확인, docs/api/settlement.md '시즌 시뮬레이터'). 화면 없는 테스트 도구라 테스트 소스에 둔다.
+// 실행: .\gradlew.bat :batch:simulateSeason
+// 인자: --args="--seasons=2000 --seed=20261212 --dividends=0.5,0.3,0.2,0.1 --out=build/simulation/report.md"
+// 보고서는 batch/build/simulation/report.md 와 표준 출력에 쓴다. 시드가 같으면 결과가 같다.
+tasks.register<JavaExec>("simulateSeason") {
+    group = "verification"
+    description = "시즌 시뮬레이터를 돌려 batch/build/simulation/report.md 를 만든다"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.kboexchange.batch.simulation.SeasonSimulatorMain")
+    workingDir = projectDir
+}

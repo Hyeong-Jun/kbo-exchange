@@ -15,7 +15,6 @@ import com.kboexchange.domain.league.service.RankingService;
 import com.kboexchange.domain.market.domain.Game;
 import com.kboexchange.domain.market.domain.GameStatus;
 import com.kboexchange.domain.market.domain.GameType;
-import com.kboexchange.domain.market.domain.PostseasonRound;
 import com.kboexchange.domain.market.domain.Team;
 import com.kboexchange.domain.market.domain.TeamPrice;
 import com.kboexchange.domain.market.repository.GameRepository;
@@ -26,6 +25,7 @@ import com.kboexchange.domain.order.domain.Holding;
 import com.kboexchange.domain.order.repository.HoldingRepository;
 import com.kboexchange.domain.season.domain.Season;
 import com.kboexchange.domain.season.repository.SeasonRepository;
+import com.kboexchange.domain.season.service.SeasonProgressService;
 import com.kboexchange.domain.settlement.domain.MemberSettlement;
 import com.kboexchange.domain.settlement.repository.GameSettlementRepository;
 import com.kboexchange.domain.settlement.repository.MemberSettlementRepository;
@@ -39,7 +39,6 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -71,6 +70,7 @@ public class HomeQueryService {
     private final MemberSettlementRepository memberSettlementRepository;
     private final MarketProperties marketProperties;
     private final SeasonRepository seasonRepository;
+    private final SeasonProgressService seasonProgressService;
     private final Clock clock;
 
     public HomeQueryService(LeagueRepository leagueRepository,
@@ -84,6 +84,7 @@ public class HomeQueryService {
                             MemberSettlementRepository memberSettlementRepository,
                             MarketProperties marketProperties,
                             SeasonRepository seasonRepository,
+                            SeasonProgressService seasonProgressService,
                             Clock clock) {
         this.leagueRepository = leagueRepository;
         this.memberRepository = memberRepository;
@@ -96,6 +97,7 @@ public class HomeQueryService {
         this.memberSettlementRepository = memberSettlementRepository;
         this.marketProperties = marketProperties;
         this.seasonRepository = seasonRepository;
+        this.seasonProgressService = seasonProgressService;
         this.clock = clock;
     }
 
@@ -223,17 +225,7 @@ public class HomeQueryService {
         if (!gameRepository.existsBySeasonYearAndGameTypeAndStartsAtLessThanEqual(year, GameType.REGULAR, now)) {
             return SeasonState.PRE_SEASON;
         }
-        Map<Long, Integer> wins = new HashMap<>();
-        for (Game g : gameRepository.findBySeasonYearAndPostseasonRoundAndSettledAtIsNotNull(year,
-                PostseasonRound.KOREAN_SERIES)) {
-            if (g.getHomeScore() == null || g.getAwayScore() == null || g.getHomeScore().equals(g.getAwayScore())) {
-                continue;
-            }
-            Long winner = g.getHomeScore() > g.getAwayScore() ? g.getHomeTeamId() : g.getAwayTeamId();
-            wins.merge(winner, 1, Integer::sum);
-        }
-        boolean seriesOver = wins.values().stream().anyMatch(w -> w >= 4);
-        return seriesOver ? SeasonState.OFF_SEASON : SeasonState.IN_SEASON;
+        return seasonProgressService.koreanSeriesOver(year) ? SeasonState.OFF_SEASON : SeasonState.IN_SEASON;
     }
 
     /** PRE_SEASON 이고 올해 정규시즌 개막일(tb_seasons.opening_date)이 오늘 뒤면 그날까지 남은 날. 아니면 null. */

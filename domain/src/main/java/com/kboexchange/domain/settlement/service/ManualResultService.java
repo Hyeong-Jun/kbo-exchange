@@ -87,7 +87,7 @@ public class ManualResultService {
             outcome = new ManualResultOutcome(game.getId(), GameStatus.FINAL, true, settlement.getHomePriceAfter(),
                     settlement.getAwayPriceAfter(), settlement.getDividendPerShare());
         } else {
-            game.applyStatus(GameStatus.CANCELED, null, null, now);
+            game.cancelManually(now);
             eventPublisher.publishEvent(new GameCanceled(game.getId(), game.getGameDate()));
             outcome = new ManualResultOutcome(game.getId(), GameStatus.CANCELED, false, null, null, null);
         }

@@ -43,7 +43,9 @@ analytics/  사용자 행동 분석 수집
    | `KBO_DB_USERNAME`, `KBO_DB_PASSWORD` | DB 계정 |
    | `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` | 카카오 개발자 콘솔의 REST API 키와 Client Secret. 없으면 서버는 뜨지만 카카오 로그인만 실패한다 |
    | `APP_BASE_URL` | 프런트 출처. 기본 `http://localhost:3000`. 카카오 Redirect URI가 `{APP_BASE_URL}/api/auth/callback/kakao`, 리그 초대 링크가 `{APP_BASE_URL}/invite/{code}`가 된다 |
-   | `OPS_ALERT_WEBHOOK_URL` | batch 서버의 운영자 알림(정산 지연, 개막일 없음) 웹훅. 슬랙 웹훅 주소 그대로, 디스코드는 웹훅 주소 끝에 `/slack`을 붙인다. 비밀값이라 저장소에 넣지 않는다. 없으면 로그로만 남긴다 |
+   | `OPS_ALERT_WEBHOOK_URL` | batch 서버의 운영자 알림(정산 지연, 경기 미종료, 개막일 없음) 웹훅. 슬랙 웹훅 주소 그대로, 디스코드는 웹훅 주소 끝에 `/slack`을 붙인다. 비밀값이라 저장소에 넣지 않는다. 없으면 로그로만 남긴다 |
+   | `APP_COLLECTOR_SOURCE` | batch 서버의 경기 결과 출처. 기본 `none`. `api-sports`면 API-Sports에서 일정·결과를 받는다(아래) |
+   | `API_SPORTS_KEY` | API-Sports 키(대시보드의 API Key). 비밀값이라 저장소에 넣지 않는다. 출처가 `api-sports`인데 비어 있으면 batch 서버가 뜨지 않는다 |
 
    카카오 개발자 콘솔([developers.kakao.com](https://developers.kakao.com))에서 앱을 만들고 다음을 등록한다. 플랫폼 Web 사이트 도메인 `http://localhost:3000`, 카카오 로그인 활성화, Redirect URI `http://localhost:3000/api/auth/callback/kakao`, Client Secret '사용함'. 동의 항목은 아무것도 켜지 않는다(회원번호만 받는다). 자세한 흐름은 `docs/api/auth.md`.
 
@@ -60,12 +62,24 @@ analytics/  사용자 행동 분석 수집
    | --- | --- | --- |
    | 매일 03:30 | `WithdrawnUserPurgeJob` | 어제까지 탈퇴한 사용자의 거래·동의 기록과 계정을 지운다(`docs/api/home.md` '탈퇴 처리') |
    | 매일 04:10 | `LoginLogPurgeJob` | 3개월 지난 로그인 기록을 지운다(`docs/api/auth.md` '로그인 기록') |
-   | 5분마다 | `SettlementJob` | 어제·오늘 경기 수집 → 종료 경기 정산 → 빠진 순위 스냅샷 채우기(`docs/api/settlement.md`) |
+   | 5분마다 | `SettlementJob` | 어제·오늘 경기 수집(시즌 기간에만 출처 호출) → 종료 경기 정산 → 빠진 순위 스냅샷 채우기(`docs/api/settlement.md`) |
    | 매일 06:00 | `GameScheduleSyncJob` | 오늘부터 60일 일정 수집 |
-   | 1분마다 | `OpsAlertJob` | 종료 30분 뒤 미정산 경기를 찾아 운영자에게 알린다(경기마다 1번) |
+   | 1분마다 | `OpsAlertJob` | 종료 30분 뒤 미정산 경기, 시작 6시간 뒤에도 종료·취소되지 않은 경기를 찾아 운영자에게 알린다(경기마다 1번) |
    | 매시 5분 | `SeasonResetJob` | 1월 1일 시즌 초기화가 아직이면 한다(자금·기준가를 처음으로) |
 
    경기 결과 출처 어댑터는 설정 `app.collector.source`로 고른다. 기본 `none`은 아무것도 가져오지 않으므로 결과는 운영자 수동 입력으로만 들어온다.
+
+   API-Sports로 켜기:
+
+   ```powershell
+   $env:APP_COLLECTOR_SOURCE = 'api-sports'
+   $env:API_SPORTS_KEY = '<대시보드의 키>'   # 터미널에만 넣는다. 파일에 적지 않는다
+   .\gradlew.bat :batch:bootRun
+   ```
+
+   - 무료 키는 2022~2024 시즌만 받을 수 있다(그 밖의 시즌은 응답 `errors.plan`으로 거절되고 수집기는 WARN만 남긴다). 시즌 중에는 유료 구독이 필요하다.
+   - 하루 호출량: 시즌 기간(올해 개막일 ~ 한국시리즈 끝)에는 5분마다 어제·오늘을 날짜마다 1번씩 부르므로 288 × 2 = 576번, 여기에 06:00 일정 동기화(60일이라 시즌 전체 1번, 해가 걸치면 2번)를 더해 약 577~578번이다. 무료 한도(하루 100번)를 넘는다. 비시즌에는 5분 수집이 출처를 부르지 않아(어제·오늘 미정산 경기가 남았을 때만) 하루 1~2번이다.
+   - 응답 헤더의 남은 호출 수가 20번 아래로 내려가면 WARN 로그를 남긴다. 키는 로그·예외 메시지에 남기지 않는다.
 
 4. 운영 데이터를 DB에 직접 넣는다(화면이 없다).
 
@@ -105,5 +119,6 @@ H2와 Testcontainers를 쓰지 않는다. 테스트는 환경 변수로 받은 M
   - 저장되면 `GameSettled` 이벤트가 나가고, 커밋 뒤 리스너가 순위 스냅샷을 찍는다. 스냅샷이 실패해도 정산은 되돌리지 않고 다음 배치가 채운다. 웹 푸시는 발송 방법이 정해지면 같은 이벤트에 붙인다.
   - 동시성은 잠금 순서로 푼다: 경기 행 → 두 구단 행 → 보유자 멤버 행. 배치와 운영자가 같은 경기를 동시에 정산해도 경기 행에서 줄을 서 한쪽만 정산된다.
 - **포트는 두 곳.** 경기 결과 출처와 웹 푸시 발송은 바뀔 가능성이 크다(출처는 API-Sports로 정했지만 유료라 바꿀 수 있고, 푸시 방법은 아직이다). 이 둘만 인터페이스(포트)로 두고 구현을 뗀다. 수집 포트 `GameResultSource`는 출처 형식을 `SourceGame`으로 바꿔 주기만 하고, 시범경기·개막일·구단 매핑·서스펜디드 보호 같은 공통 규칙은 포트 앞의 수집기가 지킨다. 그래서 출처를 바꿔도 규칙은 다시 만들지 않는다. DB 접근까지 전부 포트로 감싸는 헥사고날은 이 규모에서 비용이 더 크다.
+  - 어댑터 `ApiSportsGameResultSource`는 API-Sports 응답의 상태 코드·`week`·구단 ID를 `SourceGame`으로 옮기고 더블헤더 순번만 매기며, 설정 `app.collector.source=api-sports`일 때만 빈이 된다. 응답 모양이 바뀌어도 이 클래스 하나만 고친다.
 - **운영자 웹훅은 포트가 아니다.** 정산 지연 알림은 운영자 한 사람에게 가는 디스코드·슬랙 웹훅 하나다. 디스코드와 슬랙 모두 같은 슬랙 형식 본문을 받으므로 바꿀 구현이 없고, 실패해도 사용자 기능에 영향이 없다(알림 행에 시도 횟수를 남기고 다시 보낸다). 그래서 batch의 평범한 컴포넌트(`OpsWebhookClient`)로 두었다. 포트를 늘리면 '포트는 출처가 바뀔 외부 연동에만'이라는 기준이 흐려진다.
 - **QueryDSL은 첫 동적 쿼리 때.** 거래 내역 필터(MY-01)나 관리자 검색(ADM-01)이 생기는 단계에서 OpenFeign이 이어받은 QueryDSL을 넣는다. 지금 넣으면 쓰는 곳이 없다.

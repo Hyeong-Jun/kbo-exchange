@@ -1,0 +1,24 @@
+{
+  "get": "games",
+  "parameters": {"league": "5", "season": "2025", "date": "2025-10-20", "timezone": "Asia/Seoul"},
+  "errors": [],
+  "results": 4,
+  "response": [
+    {"id": 6001, "date": "2025-10-20T14:00:00+09:00", "time": "14:00", "timestamp": 1760936400, "timezone": "Asia/Seoul", "week": "Quarter-finals",
+     "status": {"long": "Finished", "short": "FT"}, "league": {"id": 5, "season": 2025},
+     "teams": {"home": {"id": 647, "name": "SSG Landers"}, "away": {"id": 97, "name": "Samsung Lions"}},
+     "scores": {"home": {"hits": 8, "errors": 0, "innings": {}, "total": 4}, "away": {"hits": 6, "errors": 1, "innings": {}, "total": 2}}},
+    {"id": 6002, "date": "2025-10-20T18:30:00+09:00", "time": "18:30", "timestamp": 1760952600, "timezone": "Asia/Seoul", "week": "Semi-finals",
+     "status": {"long": "Not Started", "short": "NS"}, "league": {"id": 5, "season": 2025},
+     "teams": {"home": {"id": 93, "name": "LG Twins"}, "away": {"id": 91, "name": "KT Wiz"}},
+     "scores": {"home": {"hits": null, "errors": null, "innings": {}, "total": null}, "away": {"hits": null, "errors": null, "innings": {}, "total": null}}},
+    {"id": 6003, "date": "2025-10-20T18:30:00+09:00", "time": "18:30", "timestamp": 1760952600, "timezone": "Asia/Seoul", "week": "Final",
+     "status": {"long": "Not Started", "short": "NS"}, "league": {"id": 5, "season": 2025},
+     "teams": {"home": {"id": 90, "name": "Kia Tigers"}, "away": {"id": 88, "name": "Doosan Bears"}},
+     "scores": {"home": {"hits": null, "errors": null, "innings": {}, "total": null}, "away": {"hits": null, "errors": null, "innings": {}, "total": null}}},
+    {"id": 6004, "date": "2025-10-20T14:00:00+09:00", "time": "14:00", "timestamp": 1760936400, "timezone": "Asia/Seoul", "week": "Wild Card",
+     "status": {"long": "Finished", "short": "FT"}, "league": {"id": 5, "season": 2025},
+     "teams": {"home": {"id": 95, "name": "NC Dinos"}, "away": {"id": 89, "name": "Hanwha Eagles"}},
+     "scores": {"home": {"hits": 5, "errors": 0, "innings": {}, "total": 2}, "away": {"hits": 7, "errors": 0, "innings": {}, "total": 3}}}
+  ]
+}

@@ -28,21 +28,29 @@ public class TestGames {
     /** 종료(FINAL)됐고 정산되지 않은 경기. */
     public long finalUnsettled(LocalDate gameDate, Instant startsAt, long home, long away, int homeScore,
                                int awayScore, Instant finalAt) {
+        return game(gameDate, startsAt, home, away, GameStatus.FINAL, homeScore, awayScore, finalAt, null);
+    }
+
+    /** 상태·점수·종료·정산 시각을 직접 정한 경기. 점수와 시각은 null 이면 비운다. */
+    public long game(LocalDate gameDate, Instant startsAt, long home, long away, GameStatus status,
+                     Integer homeScore, Integer awayScore, Instant finalAt, Instant settledAt) {
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("""
                         INSERT INTO tb_games (season_year, game_date, starts_at, home_team_id, away_team_id, double_header_no,
-                                              status, home_score, away_score, final_at, created_at, updated_at)
-                        VALUES (:season, :date, :startsAt, :home, :away, 0, :status, :hs, :as, :finalAt, :now, :now)
+                                              status, home_score, away_score, final_at, settled_at, created_at, updated_at)
+                        VALUES (:season, :date, :startsAt, :home, :away, 0, :status, :hs, :as, :finalAt, :settledAt,
+                                :now, :now)
                         """)
                 .param("season", gameDate.getYear())
                 .param("date", gameDate)
                 .param("startsAt", utc(startsAt))
                 .param("home", home)
                 .param("away", away)
-                .param("status", GameStatus.FINAL.name())
+                .param("status", status.name())
                 .param("hs", homeScore)
                 .param("as", awayScore)
                 .param("finalAt", utc(finalAt))
+                .param("settledAt", utc(settledAt))
                 .param("now", utc(Instant.now()))
                 .update(keys);
         long id = keys.getKey().longValue();

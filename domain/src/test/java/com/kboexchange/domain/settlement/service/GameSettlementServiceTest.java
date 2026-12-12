@@ -382,6 +382,8 @@ class GameSettlementServiceTest {
         User admin = newAdmin();
         manualResultService.input(new ManualResultCommand(admin.getId(), ssgGame, GameStatus.CANCELED, null, null,
                 "203.0.113.7"), now);
+        assertThat(count("SELECT COUNT(*) FROM tb_games WHERE id = ? AND manual_canceled_at IS NOT NULL", ssgGame))
+                .as("수동 취소 표시(수집기가 같은 날 상태로 되돌리지 않게)").isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM tb_rank_snapshots WHERE league_id = ? AND kst_date = ?",
                 league.leagueId(), today)).isEqualTo(3);
         assertThat(snapshotReturn(carol, today)).isEqualByComparingTo("0.00");
@@ -393,6 +395,8 @@ class GameSettlementServiceTest {
         assertThat(count("SELECT COUNT(*) FROM tb_rank_snapshots WHERE league_id = ? AND kst_date = ?",
                 league.leagueId(), today)).isEqualTo(3);
         assertThat(snapshotReturn(carol, today)).isEqualByComparingTo("0.25"); // 2,000 + 배당 500
+        assertThat(count("SELECT COUNT(*) FROM tb_games WHERE id = ? AND manual_canceled_at IS NULL", ssgGame))
+                .as("결과를 넣으면 수동 취소 표시가 지워진다").isEqualTo(1);
         assertThat(lgGame).isPositive();
     }
 

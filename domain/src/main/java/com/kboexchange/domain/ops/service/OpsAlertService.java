@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -71,6 +72,33 @@ public class OpsAlertService {
     }
 
     /**
+     * 시작하고 unfinishedAfter(기본 6시간)가 지나도 종료(FINAL)·취소(CANCELED)되지 않은 미정산 경기마다 알림 행을 만든다.
+     * 예정(SCHEDULED)·진행(IN_PROGRESS)·중단(SUSPENDED) 모두 대상이다. 중단 경기는 재개 일정으로 starts_at 이 바뀌면
+     * 그 시각부터 다시 잰다(알림은 경기마다 1번이라 재개 뒤 다시 보내지는 않는다). 이미 알림이 있는 경기는 건너뛴다.
+     */
+    @Transactional
+    public List<OpsAlert> raiseUnfinishedAlerts(Instant now, Duration unfinishedAfter) {
+        List<Game> unfinished = gameRepository
+                .findBySettledAtIsNullAndStatusNotInAndStartsAtBeforeOrderByStartsAtAscIdAsc(
+                        EnumSet.of(GameStatus.FINAL, GameStatus.CANCELED), now.minus(unfinishedAfter))
+                .stream()
+                .filter(g -> !alertRepository.existsByDedupKey(
+                        OpsAlert.dedupKey(OpsAlertType.GAME_UNFINISHED, g.getId())))
+                .toList();
+        if (unfinished.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Team> teams = teamRepository.findAll().stream()
+                .collect(Collectors.toMap(Team::getId, Function.identity()));
+        List<OpsAlert> created = new ArrayList<>();
+        for (Game game : unfinished) {
+            created.add(alertRepository.save(
+                    OpsAlert.gameUnfinished(game.getId(), unfinishedMessage(game, teams, now), now)));
+        }
+        return created;
+    }
+
+    /**
      * 출처가 준 시즌의 정규시즌 개막일이 없다는 알림. 시즌마다 1번만 만든다.
      *
      * @return 이번에 만들었으면 그 알림, 이미 있으면 empty
@@ -111,6 +139,20 @@ public class OpsAlertService {
                 + game.getFinalAt().atZone(KoreaTime.KST).format(HH_MM) + " KST, " + minutes
                 + "분째 미정산. 다음 날 03:00까지 확정되지 않으면 수동 정산: POST /api/admin/games/" + game.getId()
                 + "/result";
+    }
+
+    /**
+     * 예: [경기 미종료] 2026-04-05 LG vs 두산(경기 123) 18:30 KST 시작, 6시간째 종료·취소되지 않음(상태 IN_PROGRESS).
+     * 출처 수집을 확인하고, 다음 날 03:00까지 확정되지 않으면 수동 정산: POST /api/admin/games/123/result.
+     * '시간째'는 알림 행을 만든 시각 기준이다(재시도해도 문구는 그대로). 개인정보는 넣지 않는다.
+     */
+    static String unfinishedMessage(Game game, Map<Long, Team> teams, Instant now) {
+        long hours = Duration.between(game.getStartsAt(), now).toHours();
+        return "[경기 미종료] " + game.getGameDate() + " " + shortName(teams, game.getHomeTeamId()) + " vs "
+                + shortName(teams, game.getAwayTeamId()) + "(경기 " + game.getId() + ") "
+                + game.getStartsAt().atZone(KoreaTime.KST).format(HH_MM) + " KST 시작, " + hours
+                + "시간째 종료·취소되지 않음(상태 " + game.getStatus() + "). 출처 수집을 확인하고, "
+                + "다음 날 03:00까지 확정되지 않으면 수동 정산: POST /api/admin/games/" + game.getId() + "/result";
     }
 
     /** 개막일을 넣는 SQL 을 함께 준다. 날짜는 운영자가 고쳐 넣는다. */

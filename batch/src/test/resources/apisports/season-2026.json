@@ -1,0 +1,16 @@
+{
+  "get": "games",
+  "parameters": {"league": "5", "season": "2026", "timezone": "Asia/Seoul"},
+  "errors": [],
+  "results": 2,
+  "response": [
+    {"id": 8001, "date": "2026-01-02T13:00:00+09:00", "time": "13:00", "timestamp": 1767326400, "timezone": "Asia/Seoul", "week": null,
+     "status": {"long": "Not Started", "short": "NS"}, "league": {"id": 5, "season": 2026},
+     "teams": {"home": {"id": 92, "name": "Kiwoom Heroes"}, "away": {"id": 90, "name": "Kia Tigers"}},
+     "scores": {"home": {"hits": null, "errors": null, "innings": {}, "total": null}, "away": {"hits": null, "errors": null, "innings": {}, "total": null}}},
+    {"id": 8002, "date": "2026-03-28T14:00:00+09:00", "time": "14:00", "timestamp": 1774674000, "timezone": "Asia/Seoul", "week": null,
+     "status": {"long": "Not Started", "short": "NS"}, "league": {"id": 5, "season": 2026},
+     "teams": {"home": {"id": 93, "name": "LG Twins"}, "away": {"id": 88, "name": "Doosan Bears"}},
+     "scores": {"home": {"hits": null, "errors": null, "innings": {}, "total": null}, "away": {"hits": null, "errors": null, "innings": {}, "total": null}}}
+  ]
+}

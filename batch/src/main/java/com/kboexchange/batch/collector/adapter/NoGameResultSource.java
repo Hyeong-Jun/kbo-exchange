@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 출처 없음(app.collector.source=none, 기본). 늘 빈 목록을 준다. 실제 출처 어댑터(API-Sports)는 따로 넣는다.
+ * 출처 없음(app.collector.source=none, 기본). 늘 빈 목록을 준다. API-Sports 는 {@link ApiSportsGameResultSource}(source=api-sports).
  * 이때 경기 결과는 운영자 수동 입력(POST /api/admin/games/{gameId}/result)으로만 들어온다.
  */
 @Component

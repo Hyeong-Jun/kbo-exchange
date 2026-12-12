@@ -82,6 +82,12 @@ public class OpsAlert {
         return new OpsAlert(OpsAlertType.SETTLEMENT_DELAYED, String.valueOf(gameId), gameId, message, now);
     }
 
+    /** 경기 미종료 알림(시작 뒤 오래 지나도 종료·취소되지 않음). 경기마다 1번. */
+    public static OpsAlert gameUnfinished(Long gameId, String message, Instant now) {
+        Objects.requireNonNull(gameId, "gameId");
+        return new OpsAlert(OpsAlertType.GAME_UNFINISHED, String.valueOf(gameId), gameId, message, now);
+    }
+
     /** 시즌 개막일 없음 알림. 시즌마다 1번. */
     public static OpsAlert seasonOpeningMissing(int seasonYear, String message, Instant now) {
         return new OpsAlert(OpsAlertType.SEASON_OPENING_MISSING, String.valueOf(seasonYear), null, message, now);

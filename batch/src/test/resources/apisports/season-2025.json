@@ -1,0 +1,28 @@
+{
+  "get": "games",
+  "parameters": {"league": "5", "season": "2025", "timezone": "Asia/Seoul"},
+  "errors": [],
+  "results": 5,
+  "response": [
+    {"id": 7003, "date": "2025-05-10T17:00:00+09:00", "time": "17:00", "timestamp": 1746864000, "timezone": "Asia/Seoul", "week": null,
+     "status": {"long": "Not Started", "short": "NS"}, "league": {"id": 5, "season": 2025},
+     "teams": {"home": {"id": 88, "name": "Doosan Bears"}, "away": {"id": 93, "name": "LG Twins"}},
+     "scores": {"home": {"hits": null, "errors": null, "innings": {}, "total": null}, "away": {"hits": null, "errors": null, "innings": {}, "total": null}}},
+    {"id": 7001, "date": "2025-04-30T18:30:00+09:00", "time": "18:30", "timestamp": 1746005400, "timezone": "Asia/Seoul", "week": null,
+     "status": {"long": "Finished", "short": "FT"}, "league": {"id": 5, "season": 2025},
+     "teams": {"home": {"id": 93, "name": "LG Twins"}, "away": {"id": 88, "name": "Doosan Bears"}},
+     "scores": {"home": {"hits": 7, "errors": 0, "innings": {}, "total": 3}, "away": {"hits": 6, "errors": 0, "innings": {}, "total": 2}}},
+    {"id": 7002, "date": "2025-05-01T18:30:00+09:00", "time": "18:30", "timestamp": 1746091800, "timezone": "Asia/Seoul", "week": null,
+     "status": {"long": "Finished", "short": "FT"}, "league": {"id": 5, "season": 2025},
+     "teams": {"home": {"id": 93, "name": "LG Twins"}, "away": {"id": 88, "name": "Doosan Bears"}},
+     "scores": {"home": {"hits": 4, "errors": 1, "innings": {}, "total": 1}, "away": {"hits": 9, "errors": 0, "innings": {}, "total": 6}}},
+    {"id": 7004, "date": "2025-05-11T14:00:00+09:00", "time": "14:00", "timestamp": 1746939600, "timezone": "Asia/Seoul", "week": null,
+     "status": {"long": "Not Started", "short": "NS"}, "league": {"id": 5, "season": 2025},
+     "teams": {"home": {"id": 88, "name": "Doosan Bears"}, "away": {"id": 93, "name": "LG Twins"}},
+     "scores": {"home": {"hits": null, "errors": null, "innings": {}, "total": null}, "away": {"hits": null, "errors": null, "innings": {}, "total": null}}},
+    {"id": 7005, "date": "2025-12-30T13:00:00+09:00", "time": "13:00", "timestamp": 1767067200, "timezone": "Asia/Seoul", "week": null,
+     "status": {"long": "Not Started", "short": "NS"}, "league": {"id": 5, "season": 2025},
+     "teams": {"home": {"id": 90, "name": "Kia Tigers"}, "away": {"id": 92, "name": "Kiwoom Heroes"}},
+     "scores": {"home": {"hits": null, "errors": null, "innings": {}, "total": null}, "away": {"hits": null, "errors": null, "innings": {}, "total": null}}}
+  ]
+}

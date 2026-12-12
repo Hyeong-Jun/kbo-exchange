@@ -12,8 +12,9 @@ import org.springframework.web.client.RestClientResponseException;
 import java.time.Clock;
 
 /**
- * 운영자 알림 발송. 1분마다 정산 지연(종료 30분 뒤 미정산)을 찾아 알림 행을 만들고, 아직 못 보낸 알림을 웹훅으로 보낸다
- * (docs/api/settlement.md '정산 지연 알림'). 개막일 없음 알림은 수집기가 만들고 여기서 함께 보낸다.
+ * 운영자 알림 발송. 1분마다 정산 지연(종료 30분 뒤 미정산)과 경기 미종료(시작 6시간 뒤에도 종료·취소 안 됨)를 찾아
+ * 알림 행을 만들고, 아직 못 보낸 알림을 웹훅으로 보낸다(docs/api/settlement.md '정산 지연 알림').
+ * 개막일 없음 알림은 수집기가 만들고 여기서 함께 보낸다.
  *
  * <ul>
  *   <li>웹훅 주소가 없으면 WARN 로그로 남기고 channel=LOG 로 보낸 것으로 친다.</li>
@@ -28,17 +29,21 @@ public class OpsAlertJob {
 
     private final OpsAlertService alertService;
     private final OpsWebhookClient webhookClient;
+    private final OpsAlertProperties properties;
     private final Clock clock;
 
-    public OpsAlertJob(OpsAlertService alertService, OpsWebhookClient webhookClient, Clock clock) {
+    public OpsAlertJob(OpsAlertService alertService, OpsWebhookClient webhookClient, OpsAlertProperties properties,
+                       Clock clock) {
         this.alertService = alertService;
         this.webhookClient = webhookClient;
+        this.properties = properties;
         this.clock = clock;
     }
 
     @Scheduled(cron = "0 * * * * *", zone = "Asia/Seoul")
     public void run() {
         alertService.raiseDelayAlerts(clock.instant());
+        alertService.raiseUnfinishedAlerts(clock.instant(), properties.unfinishedAfter());
         for (OpsAlert alert : alertService.pendingAlerts()) {
             deliver(alert);
         }

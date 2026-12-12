@@ -66,6 +66,7 @@ class GameCollectorTest {
     void cleanUp() {
         source.set();
         games.cleanUpSource(FakeGameResultSource.NAME);
+        games.cleanUp();
         jdbc.sql("DELETE FROM tb_ops_alerts WHERE alert_type = 'SEASON_OPENING_MISSING'").update();
         jdbc.sql("UPDATE tb_seasons SET opening_date = NULL WHERE season_year = 2026").update();
         for (Integer year : insertedSeasons) {
@@ -205,6 +206,106 @@ class GameCollectorTest {
         assertThat(canceled).containsEntry("status", "CANCELED");
         assertThat(canceled.get("home_score")).isNull();
         assertThat(haltService.haltFor(LG, now).halted()).isFalse();
+    }
+
+    @Test
+    @DisplayName("우천 연기: 시작 전에 취소(CANCELED)된 경기가 같은 출처 ID 로 새 날짜에 예정으로 다시 오면 SCHEDULED 로 다시 열고 일정을 옮긴다")
+    void postponedGameReopensOnNewDate() {
+        openSeason(OPENING);
+        LocalDate day = LocalDate.of(2026, 5, 3);
+        Instant now = clock.instant();
+        source.set(regular("rainout", "KIA", "WO", kst(day, 18, 30), GameStatus.CANCELED, null, null));
+        collector.collect(day, day, now);
+        assertThat(stored("rainout")).containsEntry("status", "CANCELED");
+
+        LocalDate makeUp = LocalDate.of(2026, 9, 29);
+        Instant makeUpStart = kst(makeUp, 18, 30);
+        source.set(regular("rainout", "KIA", "WO", makeUpStart, GameStatus.SCHEDULED, null, null));
+        GameCollector.Result result = collector.collect(makeUp, makeUp, now);
+
+        assertThat(result.updated()).isEqualTo(1);
+        Map<String, Object> reopened = stored("rainout");
+        assertThat(reopened).containsEntry("status", "SCHEDULED");
+        assertThat(reopened.get("game_date").toString()).isEqualTo("2026-09-29");
+        assertThat(reopened.get("home_score")).isNull();
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM tb_games WHERE source = :s AND source_game_id = 'rainout' "
+                        + "AND starts_at = :t")
+                .param("s", FakeGameResultSource.NAME).param("t", TestGames.utc(makeUpStart))
+                .query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("운영자가 수동으로 취소한 경기는 출처가 같은 날 중단·진행으로 계속 줘도 되돌리지 않는다. 다른 날로 옮기면 새 일정으로 받는다")
+    void manualCancelIsKeptUntilSourceMovesDate() {
+        openSeason(OPENING);
+        LocalDate day = LocalDate.of(2026, 6, 2);
+        Instant now = clock.instant();
+        // API-Sports POST(점수 있음) → SUSPENDED 로 들어온 노게임이라고 하자. 거래가 막혀 있다.
+        source.set(regular("nogame", "LG", "OB", kst(day, 18, 30), GameStatus.SUSPENDED, 1, 0));
+        collector.collect(day, day, now);
+        assertThat(stored("nogame")).containsEntry("status", "SUSPENDED");
+        assertThat(haltService.haltFor(LG, now).halted()).isTrue();
+
+        // 경기 미종료 알림을 받은 운영자가 수동으로 취소했다(ManualResultService 와 같은 값).
+        jdbc.sql("UPDATE tb_games SET status = 'CANCELED', home_score = NULL, away_score = NULL, "
+                        + "manual_canceled_at = UTC_TIMESTAMP(6) WHERE source = :s AND source_game_id = 'nogame'")
+                .param("s", FakeGameResultSource.NAME).update();
+
+        GameCollector.Result kept = collector.collect(day, day, now);
+        assertThat(kept.ignored()).isEqualTo(1);
+        assertThat(stored("nogame")).containsEntry("status", "CANCELED");
+        assertThat(stored("nogame").get("home_score")).isNull();
+        assertThat(haltService.haltFor(LG, now).halted()).as("수동 취소가 유지돼 거래가 열려 있다").isFalse();
+
+        // 출처가 다시 치를 날로 옮겼다 → 새 일정으로 받고, 그 뒤로는 출처 상태를 따른다.
+        LocalDate replay = LocalDate.of(2026, 6, 3);
+        source.set(regular("nogame", "LG", "OB", kst(replay, 18, 30), GameStatus.SCHEDULED, null, null));
+        collector.collect(day, replay, now);
+        Map<String, Object> moved = stored("nogame");
+        assertThat(moved).containsEntry("status", "SCHEDULED");
+        assertThat(moved.get("game_date").toString()).isEqualTo("2026-06-03");
+        assertThat(moved.get("manual_canceled_at")).isNull();
+
+        source.set(regular("nogame", "LG", "OB", kst(replay, 18, 30), GameStatus.IN_PROGRESS, 2, 2));
+        collector.collect(replay, replay, now);
+        assertThat(stored("nogame")).containsEntry("status", "IN_PROGRESS").containsEntry("home_score", 2);
+    }
+
+    @Test
+    @DisplayName("5분 수집은 시즌 기간(개막일 ~ 한국시리즈 끝)에만 출처를 부른다. 기간 밖이어도 어제·오늘 미정산 경기가 남았으면 부른다")
+    void jobPollsSourceOnlyInSeasonWindow() {
+        Instant now = clock.instant();
+        LocalDate today = KoreaTime.dateOf(now);
+        int year = today.getYear();
+        int base = source.fetchCount();
+        source.set(regular("late", "LG", "OB", now.minus(Duration.ofHours(3)), GameStatus.IN_PROGRESS, 2, 1));
+
+        // 개막일 입력 전(비시즌)이고 남은 경기도 없다 → 부르지 않는다.
+        settlementJob.run();
+        assertThat(source.fetchCount() - base).isZero();
+        assertThat(stored("late")).isNull();
+
+        // 개막일이 지났다 → 부른다.
+        openSeason(LocalDate.of(year, 1, 1));
+        settlementJob.run();
+        assertThat(source.fetchCount() - base).isEqualTo(1);
+        assertThat(stored("late")).containsEntry("status", "IN_PROGRESS");
+
+        // 한국시리즈가 끝났다(삼성 4승) → 기간 밖이지만 그 경기가 아직 안 끝났으니 부른다 → 종료·정산.
+        for (int i = 0; i < 4; i++) {
+            LocalDate ks = LocalDate.of(year, 10, 20 + i);
+            long id = games.game(ks, kst(ks, 18, 30), 5, 9, GameStatus.FINAL, 5, 1, kst(ks, 21, 30), kst(ks, 21, 35));
+            jdbc.sql("UPDATE tb_games SET game_type = 'POSTSEASON', postseason_round = 'KOREAN_SERIES' WHERE id = :id")
+                    .param("id", id).update();
+        }
+        source.set(regular("late", "LG", "OB", now.minus(Duration.ofHours(3)), GameStatus.FINAL, 2, 1));
+        settlementJob.run();
+        assertThat(source.fetchCount() - base).isEqualTo(2);
+        assertThat(stored("late").get("settled_at")).isNotNull();
+
+        // 남은 경기도 없다 → 더 부르지 않는다.
+        settlementJob.run();
+        assertThat(source.fetchCount() - base).isEqualTo(2);
     }
 
     @Test

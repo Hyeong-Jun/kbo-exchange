@@ -32,10 +32,21 @@ management:
 app:
   collector:
     # 경기 결과 출처 어댑터. none 이면 아무것도 가져오지 않는다(결과는 운영자 수동 입력으로만 들어온다).
+    # api-sports 로 켜려면 환경 변수 APP_COLLECTOR_SOURCE=api-sports 와 API_SPORTS_KEY 를 넣는다(README '로컬 실행').
     source: none
+    api-sports:
+      # API 키. 비밀값이라 환경 변수로만 받는다. source=api-sports 인데 비어 있으면 서버가 뜨지 않는다.
+      key: ${API_SPORTS_KEY:}
+      base-url: https://v1.baseball.api-sports.io
+      # KBO 리그 ID
+      league-id: 5
+      # date 조회와 응답 시각의 시간대. 경기일을 KST 로 묻는다.
+      timezone: Asia/Seoul
   ops-alert:
     # 운영자 알림 웹훅(슬랙 형식, 디스코드는 주소 끝에 /slack). 비밀값이라 환경 변수로만 받는다. 비어 있으면 로그로만 남긴다.
     webhook-url: ${OPS_ALERT_WEBHOOK_URL:}
+    # 경기 시작 뒤 이만큼 지나도 종료·취소되지 않으면 운영자에게 경기 미종료 알림을 1번 보낸다.
+    unfinished-after: 6h
   season:
     # 개막 기준가(P). 1월 1일 시즌 초기화가 구단마다 이 값으로 개막가 행을 넣는다.
     opening-price: 10000
