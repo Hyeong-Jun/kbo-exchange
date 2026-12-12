@@ -5,8 +5,8 @@
 ## 의존 관계와 범위
 
 - 총자산 = 현금 + Σ(보유 수량 × 기준가). 기준가는 `tb_team_prices` 최신 행(4단계). 정산 전에는 모두 개막가라 수익률은 0%다.
-- 순위 기준은 '마지막 정산 기준 시즌 수익률'(핵심 규칙). 정산 배치(5단계)가 정산 뒤 `tb_rank_snapshots`에 그날 순위를 쓴다. **5단계 전까지는 스냅샷이 없으므로** 순위 API는 스냅샷이 없을 때 지금 값으로 계산해 돌려준다(`basis: "LIVE"`). 스냅샷이 생기면 그 값을 쓴다(`basis: "SETTLED"`). 6단계 백엔드는 두 경로를 다 만들되 스냅샷을 쓰는 코드는 5단계가 채운다.
-- '어제 정산'(HOME-01 ⑤), '지난주 대비 순위 변화'(LEG-01 ③)는 정산 기록이 필요하다. 6단계에서는 응답 필드를 두고 **null** 로 돌려주며, 프런트는 null이면 그 줄을 숨긴다. 5단계가 채운다.
+- 순위 기준은 '마지막 정산 기준 시즌 수익률'(핵심 규칙). 정산 배치(5단계)가 그날 경기가 모두 정산·취소되면 `tb_rank_snapshots`에 그날 순위를 쓴다(`docs/api/settlement.md` '순위 스냅샷'). 순위 API는 올해(KST) 스냅샷이 있으면 그 값(`basis: "SETTLED"`), 없으면 지금 값으로 계산해 돌려준다(`basis: "LIVE"`).
+- '어제 정산'(HOME-01 ⑤), '지난주 대비 순위 변화'(LEG-01 ③)는 5단계 정산 기록(`tb_member_settlements`, `tb_rank_snapshots`)으로 채운다. 기록이 없으면 **null** 이고, 프런트는 null이면 그 줄을 숨긴다.
 - 탈퇴(MY-01 ④)는 즉시 `tb_users.withdrawn_at`을 찍고 세션을 끝낸다. 실제 삭제는 batch가 다음 날 한다.
 
 ## 엔드포인트
@@ -62,8 +62,8 @@
 - `rank`는 순위 API와 같은 계산(아래). 홈 카드와 LEG-01 순위가 항상 같아야 한다(LEG-01 완료 기준).
 - `holdings`는 평가액 큰 순서. `changePct`, `changeAmount`는 4단계 `GET /api/teams` 행과 같은 값(직전 기준가 대비).
 - `todayGames.state`: 오늘(KST) 경기가 없으면 `NO_GAME`, 모두 시작 전이면 `BEFORE_FIRST`, 하나라도 시작했고 미정산·미취소 경기가 있으면 `IN_PROGRESS`(경기 중) 또는 `SETTLING`(모두 FINAL인데 미정산), 모두 정산됐으면 `DONE`. 취소 경기는 세지 않는다. 판정은 4단계 `TradingHaltService`와 같은 규칙을 쓴다. 자세한 순서는 아래 '구현에서 확정한 세부'.
-- `seasonState`, `daysToOpening`: 시즌 구분은 아직 정하지 않았다(CLAUDE.md '아직 정하지 않은 것'). 6단계에서는 `tb_games`에 올해(KST) 경기가 하나도 없으면 `PRE_SEASON`과 `daysToOpening: null`, 있으면 `IN_SEASON`으로 둔다. `OFF_SEASON`은 5단계 시즌 결정 뒤에 쓴다. **결정 필요**.
-- `lastSettlement`는 6단계에서 항상 null. 5단계가 `tb_settlements`(정산 기록)를 만들면 채운다.
+- `seasonState`, `daysToOpening`: 시즌 구분은 2026-12-10에 정했다(CLAUDE.md 도메인 규칙). 1월 1일(KST)부터 정규시즌 첫 경기 전까지 `PRE_SEASON`, 정규시즌 개막부터 한국시리즈 마지막 경기 정산까지 `IN_SEASON`, 그 뒤 12월 31일까지 `OFF_SEASON`. 판정은 저장된 경기로 한다: 올해 정규시즌(`game_type = REGULAR`) 경기 중 시작한 것이 없으면 `PRE_SEASON`, 올해 정산된 한국시리즈 경기에서 4승한 구단이 있으면 `OFF_SEASON`, 그 밖에는 `IN_SEASON`. `daysToOpening`은 `PRE_SEASON`이고 올해 `tb_seasons.opening_date`(운영자가 넣는 정규시즌 개막일)가 오늘 뒤일 때만 그날까지 남은 날, 그 밖에는 null(`docs/api/settlement.md` '시즌 상태').
+- `lastSettlement`: 올해 `tb_settlements`의 가장 최근 `kst_date`에 대한 내 `tb_member_settlements` 합계. 올해 정산이 없으면 null. 자세한 규칙은 `docs/api/settlement.md` '읽기 쪽 바뀌는 것'.
 
 ### 순위 응답
 
@@ -110,7 +110,7 @@
 
 | 테이블 | 컬럼 | 비고 |
 | --- | --- | --- |
-| `tb_rank_snapshots` | `id` BIGINT PK AI, `league_id` BIGINT FK CASCADE, `user_id` BIGINT FK CASCADE, `league_member_id` BIGINT FK CASCADE, `kst_date` DATE, `total_assets` BIGINT, `return_pct` DECIMAL(8,2), `rank_no` INT, `created_at` DATETIME(6) | UNIQUE(league_id, user_id, kst_date). 분석 설계가 요구하는 '일간 수익률·순위 스냅샷'. **6단계는 테이블만 만들고 쓰지 않는다. 5단계 정산 배치가 정산 뒤 리그마다 쓴다.** 조회는 `(league_id, kst_date)` 인덱스 |
+| `tb_rank_snapshots` | `id` BIGINT PK AI, `league_id` BIGINT FK CASCADE, `user_id` BIGINT FK CASCADE, `league_member_id` BIGINT FK CASCADE, `kst_date` DATE, `total_assets` BIGINT, `return_pct` DECIMAL(8,2), `rank_no` INT, `created_at` DATETIME(6) | UNIQUE(league_id, user_id, kst_date). 분석 설계가 요구하는 '일간 수익률·순위 스냅샷'. **5단계 정산 배치가 그날 경기가 다 끝나면 리그마다 쓰고, 수동 정산 뒤 다시 쓴다.** 조회는 `(league_id, kst_date)` 인덱스 |
 
 `tb_users.withdrawn_at`은 2단계 V2에 이미 있다.
 

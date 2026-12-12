@@ -45,9 +45,12 @@
 - 카카오 개발자 앱 생성, KAKAO_CLIENT_ID / KAKAO_CLIENT_SECRET / APP_BASE_URL 환경 변수
 - pnpm exec playwright install chromium
 - innodb_buffer_pool_size 512M (관리자 PowerShell)
+- 운영자 지정 `UPDATE tb_users SET role='ADMIN' WHERE id=?`, 웹훅 환경 변수 OPS_ALERT_WEBHOOK_URL(디스코드는 주소 끝 /slack), 시즌마다 개막일 SQL(README '로컬 실행' 4)
 
-## 5단계 전에 물을 것
-- 경기 일정·결과 데이터 출처, 시즌 구분과 자금 초기화, 기준가 반올림, 배당 밸런스(시뮬레이터 제안)
+## 5단계 결정 (2026-12-10)
+- 확정, 문서 반영: 기준가 1P 미만 반올림(HALF_UP). 시즌은 정규시즌 개막~한국시리즈, 시범경기 미반영, 1월 1일 초기화. 배당 밸런스는 시즌 시뮬레이터로 확인(batch 테스트 도구). 시즌 상태 계산은 5단계 백엔드에서 settlement.md 정의대로 고쳤다.
+- 2026-12-12 확정: 배당은 경기 전 기준가 기준, 운영자는 tb_users.role, 순위 스냅샷은 그날 마지막 정산 직후, 정산 지연 알림은 디스코드·슬랙 웹훅. 계약은 docs/api/settlement.md.
+- 2026-12-12 확정: 경기 결과 출처는 API-Sports(시즌 중 유료, 어댑터는 다음 작업). 정규시즌 개막일은 운영자가 시즌마다 tb_seasons.opening_date에 넣는다. (KBO 홈페이지·네이버는 robots.txt·약관이 자동 수집 금지, The Odds API는 결과 없음, TheSportsDB 무료 키는 취소 경기 누락)
 
 
 ## 3단계 백엔드
@@ -73,8 +76,6 @@
 
 ## 6단계 계약(home.md)에서 내가 정한 것
 - 순위 스냅샷 없으면 LIVE 계산, 동률은 joinedAt 오름차순
-- lastSettlement·rankChange는 5단계 전 null
-- seasonState: 올해 경기 없으면 PRE_SEASON, 있으면 IN_SEASON(시즌 구분 미결정)
 - 탈퇴 즉시: withdrawn_at, invited_by 비움, 리그장 이전/혼자면 리그 삭제, 세션 삭제. 배치 03:30 KST 삭제
 - 마이 메뉴(내 활동·알림·개인정보 설정)는 '준비 중' 비활성(7단계)
 - LEG-01 경로 /leagues/{leagueId}, /league는 redirect
@@ -111,9 +112,24 @@
 1. todayGames.state에 DONE 추가(계약 변경, 프런트 반영 완료)
 2. SETTLED 순위에서 스냅샷 뒤 들어온 멤버는 0.00%로 뒤에 붙이고 재번호
 3. memberCount가 홈·순위는 탈퇴자 제외, 3단계 리그 목록·상세는 전체 행 수
-4. 시즌 상태 임시 기준: 올해 경기 있으면 IN_SEASON, 없으면 PRE_SEASON
 5. 떠나는 리그장의 멤버 행은 남기고 역할만 MEMBER로(다음 날 삭제)
 6. 삭제 배치 03:30 KST, 사용자별 트랜잭션, 리그장이면 건너뛰고 warn
 7. 탈퇴 재요청 멱등 204, withdrawn_at은 처음 시각 유지
 8. tb_rank_snapshots.user_id 인덱스 추가
 9. LIVE 순위 마지막 정렬 키 userId
+
+## 5단계 백엔드 (계약 docs/api/settlement.md '이 계약에서 내가 정한 것' 밖에서 정한 것)
+1. 수동 정산 API는 더블헤더 순서를 따지지 않는다. 순서는 배치만 지킨다(운영자가 2차전을 먼저 넣으면 그대로 정산)
+2. 수동 입력은 FINAL·CANCELED만 받고 그 밖의 상태는 400 INVALID_SCORE. 이미 취소된(미정산) 경기도 FINAL로 고쳐 정산할 수 있다(출처가 취소로 잘못 준 경우)
+3. 취소(수집기·수동)도 GameCanceled 이벤트로 그날 스냅샷을 찍는다(취소로 그날이 끝나는 경우). 이벤트 처리가 실패하면 5분 배치가 어제·오늘 중 스냅샷이 없는 날만 채운다
+4. 지금 시즌 = 가격 행의 가장 큰 season_year. 정산 가격 행의 season_year는 경기 전 기준가 행을 잇는다
+5. 개막가 행(game_id NULL)의 등락은 0(지난 시즌 마지막 값과 비교하지 않음). 마지막 경기(lastGame)는 지금 시즌 경기만, 최근 경기 목록은 날짜로만 자른다
+6. 홈 lastSettlement는 '올해 가장 최근 정산일'(오늘 정산이 있으면 오늘)의 내 내역 합계. 한국시리즈 승수에서 무승부는 세지 않는다
+7. 운영자 확인을 보안 설정(요청마다 DB)과 서비스 양쪽에서 한다. 탈퇴한 ADMIN은 운영자가 아니다. 감사 IP는 request.getRemoteAddr()(프록시 뒤 X-Forwarded-For는 배포 환경이 정해지면)
+8. 감사 기록 detail은 바꾸기 전·후의 상태·점수·final_at JSON
+9. 배당 입금은 원자적 UPDATE 대신 잠근 멤버 행 엔티티 갱신(같은 잠금 아래라 결과는 같다)
+10. 시즌 초기화는 탈퇴 대기(삭제 배치 전) 멤버도 포함해 모든 멤버의 cash·initial_cash를 바꾼다
+11. 수집기 출처 호출이 실패하면 WARN 로그만(운영자 알림 없음)
+12. 웹훅 연결 제한 5초, 읽기 제한 10초. RestClient는 자동 설정 빈 대신 컴포넌트가 직접 만든다
+13. batch 테스트 프로필은 스케줄링을 끈다(app.scheduling.enabled=false). 테스트가 작업 메서드를 직접 부른다
+14. tb_games 에 출처가 준 더블헤더 순번이 바뀌어도 고치지 않는다(고칠 메서드 없음)

@@ -28,3 +28,14 @@ management:
     web:
       exposure:
         include: health,info
+
+app:
+  collector:
+    # 경기 결과 출처 어댑터. none 이면 아무것도 가져오지 않는다(결과는 운영자 수동 입력으로만 들어온다).
+    source: none
+  ops-alert:
+    # 운영자 알림 웹훅(슬랙 형식, 디스코드는 주소 끝에 /slack). 비밀값이라 환경 변수로만 받는다. 비어 있으면 로그로만 남긴다.
+    webhook-url: ${OPS_ALERT_WEBHOOK_URL:}
+  season:
+    # 개막 기준가(P). 1월 1일 시즌 초기화가 구단마다 이 값으로 개막가 행을 넣는다.
+    opening-price: 10000

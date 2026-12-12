@@ -8,6 +8,7 @@ import com.kboexchange.domain.league.repository.LeagueRepository;
 import com.kboexchange.domain.league.repository.RankSnapshotRepository;
 import com.kboexchange.domain.order.repository.HoldingRepository;
 import com.kboexchange.domain.order.repository.OrderRepository;
+import com.kboexchange.domain.settlement.repository.MemberSettlementRepository;
 import com.kboexchange.domain.user.domain.User;
 import com.kboexchange.domain.user.repository.AnalyticsConsentRepository;
 import com.kboexchange.domain.user.repository.UserAgreementRepository;
@@ -42,6 +43,7 @@ public class WithdrawnUserPurgeService {
     private final RankSnapshotRepository snapshotRepository;
     private final HoldingRepository holdingRepository;
     private final OrderRepository orderRepository;
+    private final MemberSettlementRepository memberSettlementRepository;
     private final AnalyticsConsentRepository analyticsConsentRepository;
     private final UserAgreementRepository agreementRepository;
     private final TransactionTemplate transactionTemplate;
@@ -53,6 +55,7 @@ public class WithdrawnUserPurgeService {
                                      RankSnapshotRepository snapshotRepository,
                                      HoldingRepository holdingRepository,
                                      OrderRepository orderRepository,
+                                     MemberSettlementRepository memberSettlementRepository,
                                      AnalyticsConsentRepository analyticsConsentRepository,
                                      UserAgreementRepository agreementRepository,
                                      PlatformTransactionManager transactionManager) {
@@ -63,6 +66,7 @@ public class WithdrawnUserPurgeService {
         this.snapshotRepository = snapshotRepository;
         this.holdingRepository = holdingRepository;
         this.orderRepository = orderRepository;
+        this.memberSettlementRepository = memberSettlementRepository;
         this.analyticsConsentRepository = analyticsConsentRepository;
         this.agreementRepository = agreementRepository;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -113,6 +117,7 @@ public class WithdrawnUserPurgeService {
 
         // 순서: 자식 → 부모. 보유·주문·멤버는 사용자 FK CASCADE 로도 지워지지만, 무엇을 지우는지 코드에 남긴다.
         orderRepository.deleteByUserId(userId);
+        memberSettlementRepository.deleteByUserId(userId); // 배당·평가액 변화도 거래 기록이다
         if (!memberIds.isEmpty()) {
             holdingRepository.deleteByLeagueMemberIdIn(memberIds);
         }

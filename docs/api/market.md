@@ -1,20 +1,20 @@
 # 구단·기준가·주문 API 계약 (4단계)
 
-`docs/screens.md`의 핵심 규칙(종목·가격·주문·거래 마감), MKT-01, MKT-02 ①~⑥, ORD-01을 구현 수준으로 옮긴 것이다. 정산(가격 계산, 배당, 지연)은 5단계라 여기서는 **저장된 값을 읽고, 거래 마감을 판정하고, 주문을 체결**하는 것까지만 다룬다.
+`docs/screens.md`의 핵심 규칙(종목·가격·주문·거래 마감), MKT-01, MKT-02 ①~⑥, ORD-01을 구현 수준으로 옮긴 것이다. 정산(가격 계산, 배당, 지연)은 5단계 계약(`docs/api/settlement.md`)에 있고, 여기서는 **저장된 값을 읽고, 거래 마감을 판정하고, 주문을 체결**하는 것까지만 다룬다.
 
 ## 아직 정하지 않은 것과 4단계의 처리
 
 | 미정 항목 | 4단계 처리 |
 | --- | --- |
-| 경기 일정·결과 출처 | `tb_games`를 만들고 컬럼만 정한다. 채우는 것은 5단계(수집 어댑터 또는 관리자 입력). 4단계 테스트는 직접 넣은 경기로 한다 |
-| 시즌 구분·자금 초기화 | 테이블은 두지 않고 `season_year` INT 컬럼만 둔다. 개막가 10,000P 행은 5단계 '시즌 시작' 작업이 넣는다. 4단계 테스트는 직접 넣는다 |
+| 경기 일정·결과 출처 | `tb_games`를 만들고 컬럼만 정한다. 채우는 것은 5단계 수집기(출처 포트)와 운영자 수동 입력(`docs/api/settlement.md`). 4단계 테스트는 직접 넣은 경기로 한다 |
+| 시즌 구분·자금 초기화 | 4단계는 `season_year` INT 컬럼만 둔다. 5단계가 `tb_seasons`(정규시즌 개막일, 초기화 기록)와 1월 1일 초기화(새 개막가 행, 보유 삭제, 자금 초기화)를 더했다(`docs/api/settlement.md`) |
 | 기준가 반올림 | 4단계는 저장된 정수 P를 읽기만 한다. 평균 매수가는 정수 P로 **내림**(결정 필요) |
 
 ## 규칙 (구현 기준)
 
 - 구단은 KBO 10개. `tb_teams`에 seed. 구단 이름은 공개된 구단명을 쓰고 로고 등 자산은 넣지 않는다.
 - 기준가는 `tb_team_prices`의 **그 구단 가장 최근 행**이다. API와 화면은 계산하지 않는다. 개막가는 10,000P(경기 없는 행, `game_id` NULL).
-- **거래 마감**: 그 구단의 오늘(한국 날짜) 경기 중 `starts_at <= now`인 경기가 하나라도 있고, 오늘 경기 중 정산되지 않은 경기(`settled_at IS NULL AND status <> 'CANCELED'`)가 하나라도 있으면 마감. 더블헤더는 첫 경기 시작부터 둘째 경기 정산까지 이어진다. 서스펜디드(`SUSPENDED`)는 재개 경기가 정산될 때까지 마감이 이어지므로, 재개 경기는 같은 `game_id`의 `starts_at`·`game_date`를 재개일로 갱신하는 것으로 처리한다(5단계에서 확정). 취소(`CANCELED`)가 확정되면 바로 연다.
+- **거래 마감**: 그 구단의 오늘(한국 날짜) 경기 중 `starts_at <= now`인 경기가 하나라도 있고, 오늘 경기 중 정산되지 않은 경기(`settled_at IS NULL AND status <> 'CANCELED'`)가 하나라도 있으면 마감. 더블헤더는 첫 경기 시작부터 둘째 경기 정산까지 이어진다. 서스펜디드(`SUSPENDED`)는 재개 경기가 정산될 때까지 마감이 이어지므로, 재개 경기는 같은 `game_id`의 `starts_at`·`game_date`를 재개일로 갱신하는 것으로 처리한다(5단계 수집기의 서스펜디드 보호, `docs/api/settlement.md`). 취소(`CANCELED`)가 확정되면 바로 연다.
 - **주문**: 지금 기준가로 즉시 체결, 1주 단위, 수수료 없음. 서버가 마감·기준가·잔액(매수)·보유 수량(매도)을 다시 검사하고 한 트랜잭션에서 `tb_league_members.cash`와 `tb_holdings`를 바꾼다. 같은 `clientOrderId`는 두 번째도 첫 응답과 같은 결과를 돌려준다(저장된 주문 행으로 응답). 거절도 `tb_orders`에 `REJECTED`와 이유를 남긴다.
 - 동시 주문: 같은 리그 멤버의 주문은 `tb_league_members` 행을 `SELECT ... FOR UPDATE`로 잠근 뒤 처리한다. 잔고가 두 번 쓰이지 않음을 테스트로 증명한다.
 - 서버 시각: 화면 타이머용으로 응답에 `serverTime`(UTC ISO)을 넣는다.
@@ -25,8 +25,8 @@
 
 | 메서드·경로 | 요청 | 응답 |
 | --- | --- | --- |
-| `GET /api/teams?leagueId=` | `leagueId` 선택. 주면 내 보유 수량을 함께 | 200 `{ "serverTime", "priceAsOf": "2026-04-05"(마지막 정산 경기일) \| null, "teams": [{ "teamId", "code", "name", "shortName", "price", "changePct", "changeAmount", "todayGame": { "gameId", "startsAt", "opponentShortName", "isHome", "status" } \| null, "tradingHalted": true/false, "haltReason": "IN_GAME" \| "SETTLING" \| "SETTLEMENT_DELAYED" \| null, "myQty": 3 \| null }] }`. 등락은 직전 행 대비. `SETTLEMENT_DELAYED`는 경기 종료 추정 시각 + 30분이 지나도 미정산일 때(종료 시각 기록이 5단계에 생기면 그 값, 지금은 `status='FINAL'`인데 `settled_at` NULL이면서 `final_at + 30분 < now`) |
-| `GET /api/teams/{teamId}?leagueId=` | `leagueId` 필수(내 보유·평가) | 200 `{ "serverTime", "team": {…MKT-01 행과 같음}, "lastGame": { "gameDate", "opponentShortName", "result": "WIN"\|"LOSS"\|"DRAW"\|"CANCELED", "score": "5:3", "changePct" } \| null, "series": [{ "gameDate", "price" }] 개막가부터 경기일별, "recentGames": [{ "gameDate", "gameId" \| null, "opponentShortName" \| null, "result" \| null, "changePct" \| null, "dividendPerShare" \| null }] 최근 10개 날짜(경기 없는 날 포함, 배당은 5단계 전까지 null), "holding": { "qty", "avgBuyPrice", "valuation", "returnPct" } \| null(0주), "cash": 123456 }`. 컨트롤러에 `@TrackUsage("team_view")` 자리(7단계에 구현, 지금은 주석) |
+| `GET /api/teams?leagueId=` | `leagueId` 선택. 주면 내 보유 수량을 함께 | 200 `{ "serverTime", "priceAsOf": "2026-04-05"(마지막 정산 경기일) \| null, "teams": [{ "teamId", "code", "name", "shortName", "price", "changePct", "changeAmount", "todayGame": { "gameId", "startsAt", "opponentShortName", "isHome", "status" } \| null, "tradingHalted": true/false, "haltReason": "IN_GAME" \| "SETTLING" \| "SETTLEMENT_DELAYED" \| null, "myQty": 3 \| null }] }`. 등락은 직전 행 대비. `SETTLEMENT_DELAYED`는 `status='FINAL'`인데 `settled_at` NULL이면서 `final_at + 30분 < now`일 때. `final_at`은 수집기가 FINAL을 처음 본 시각 |
+| `GET /api/teams/{teamId}?leagueId=` | `leagueId` 필수(내 보유·평가) | 200 `{ "serverTime", "team": {…MKT-01 행과 같음}, "lastGame": { "gameDate", "opponentShortName", "result": "WIN"\|"LOSS"\|"DRAW"\|"CANCELED", "score": "5:3", "changePct" } \| null, "series": [{ "gameDate", "price" }] 개막가부터 경기일별, "recentGames": [{ "gameDate", "gameId" \| null, "opponentShortName" \| null, "result" \| null, "changePct" \| null, "dividendPerShare" \| null }] 최근 10개 날짜(경기 없는 날 포함), "holding": { "qty", "avgBuyPrice", "valuation", "returnPct" } \| null(0주), "cash": 123456 }`. 컨트롤러에 `@TrackUsage("team_view")` 자리(7단계에 구현, 지금은 주석) |
 | `POST /api/orders` | `{ "leagueId", "teamId", "side": "BUY"\|"SELL", "qty", "clientOrderId": UUID, "expectedPrice": 10200 (선택) }` | 201 `{ "orderId", "clientOrderId", "status": "FILLED", "side", "qty", "price", "amount", "cashAfter", "qtyAfter" }` 또는 200 `{ "orderId", "clientOrderId", "status": "REJECTED", "reason": "TRADING_CLOSED"\|"INSUFFICIENT_CASH"\|"INSUFFICIENT_QTY"\|"PRICE_CHANGED"\|"INVALID_QTY", "message": "한국어" , "price": 현재 기준가 }`. 리그 멤버가 아니면 403. 같은 `clientOrderId` 재요청은 저장된 결과를 같은 상태 코드로 |
 
 - `expectedPrice`는 ORD-01 거절 이유 '기준가 바뀜'을 위한 것이다. 시트를 열 때 본 기준가를 보내고, 다르면 `PRICE_CHANGED`로 거절한다. 설계 요청 본문에는 없어 선택으로 둔다(결정 필요).
@@ -48,10 +48,10 @@
 - 검사 순서: 수량 → 거래 마감 → `expectedPrice` → 잔액(매수)·보유(매도). 같은 `clientOrderId`는 저장된 행으로 응답하고 상태 코드도 저장된 결과를 따른다(체결 201, 거절 200).
 - 거래 마감 판정은 상태가 아니라 **시각**으로 한다: `starts_at <= now`면 `SCHEDULED`로 남아 있어도 마감(수집기가 늦어도 경기 시작이면 막힌다). `SUSPENDED`이면서 `settled_at IS NULL`인 경기는 날짜와 상관없이 그 두 구단을 마감한다(재개일로 `game_date`가 바뀌는 사이에도 열리지 않게). `haltReason`: 끝나지 않은 경기가 있으면 `IN_GAME`, 모두 `FINAL`이면 `SETTLING`, `final_at + 허용 시간 < now`면 `SETTLEMENT_DELAYED`. 허용 시간은 설정 `app.market.settlement-delay-allowance`(기본 30분).
 - `todayGame`: 오늘(KST) 경기 중 정산 안 된 첫 경기, 모두 끝났으면 마지막 경기(상태로 결과를 알 수 있게).
-- `recentGames`: 설정 `app.market.recent-game-days`(기본 10)개 날짜. 오늘 경기가 모두 정산·취소됐으면 오늘부터, 아니면 어제부터 거꾸로. 더블헤더는 그 날짜에 두 줄. `changePct`는 그 경기의 `tb_team_prices` 행이 있을 때만, `dividendPerShare`는 5단계 전까지 null.
+- `recentGames`: 설정 `app.market.recent-game-days`(기본 10)개 날짜. 오늘 경기가 모두 정산·취소됐으면 오늘부터, 아니면 어제부터 거꾸로. 더블헤더는 그 날짜에 두 줄. `changePct`는 그 경기의 `tb_team_prices` 행이 있을 때만. `dividendPerShare`는 정산된 경기에서 이 구단이 이겼으면 그 경기의 주당 배당(`tb_settlements.dividend_per_share`), 지거나 비기면 0, 미정산·취소면 null.
 - `lastGame`: 정산 완료 또는 취소된 가장 최근 경기. `score`는 내 구단 점수를 앞에 둔다('3:5').
 - `holding.returnPct` = (기준가 − 평균 매수가) ÷ 평균 매수가 × 100, 소수 둘째 자리 반올림. `valuation` = 수량 × 기준가. 평균 매수가는 가중 평균을 1P 미만 내림.
-- `tb_team_prices`에 2026 시즌 개막가 10,000P 10행을 V4 가 넣는다(`price_date` 2026-01-01, `game_id` NULL). 5단계 '시즌 시작' 작업은 이미 있는 개막가를 다시 넣지 않아야 한다.
+- `tb_team_prices`에 2026 시즌 개막가 10,000P 10행을 V4 가 넣는다(`price_date` 2026-01-01, `game_id` NULL). 5단계 시즌 초기화는 V6가 2026 초기화를 한 것으로 표시해 두어 이 개막가를 다시 넣지 않는다. 시세 조회(기준 시각, 추이, 마지막 경기)는 지금 시즌(가격 행의 가장 큰 `season_year`) 행만 쓰고, 개막가 행의 등락은 0이다.
 - 인덱스 추가: `tb_games(status)`, `tb_team_prices(team_id, price_date)`, `tb_orders(league_member_id, created_at)`, `tb_orders(user_id, created_at)`. FK 정리: `tb_holdings`·`tb_orders`는 멤버·리그·사용자 삭제 시 CASCADE(탈퇴 다음 날 거래 기록 삭제 규칙), 구단은 RESTRICT.
 - `tb_games.double_header_no`는 TINYINT 그대로 두고 엔티티는 `byte`.
 

@@ -12,6 +12,10 @@ import com.kboexchange.domain.league.service.LeagueService;
 import com.kboexchange.domain.order.domain.OrderSide;
 import com.kboexchange.domain.order.dto.PlaceOrderCommand;
 import com.kboexchange.domain.order.service.OrderService;
+import com.kboexchange.domain.market.GameFixture;
+import com.kboexchange.domain.market.domain.GameStatus;
+import com.kboexchange.domain.settlement.domain.SettlementSource;
+import com.kboexchange.domain.settlement.service.GameSettlementService;
 import com.kboexchange.domain.user.domain.AgreementType;
 import com.kboexchange.domain.user.domain.AnalyticsConsent;
 import com.kboexchange.domain.user.domain.ConsentState;
@@ -57,6 +61,8 @@ class WithdrawnUserPurgeServiceTest {
     @Autowired
     private OrderService orderService;
     @Autowired
+    private GameSettlementService settlementService;
+    @Autowired
     private LoginLogService loginLogService;
     @Autowired
     private LeagueRepository leagueRepository;
@@ -76,9 +82,16 @@ class WithdrawnUserPurgeServiceTest {
     private Clock clock;
 
     private final List<Long> userIds = new ArrayList<>();
+    private GameFixture fixture;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        fixture = new GameFixture(jdbc);
+    }
 
     @AfterEach
     void cleanUp() {
+        fixture.cleanUp();
         for (Long id : userIds) {
             jdbc.sql("DELETE FROM tb_login_logs WHERE user_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM tb_leagues WHERE owner_user_id = :id").param("id", id).update();
@@ -124,6 +137,12 @@ class WithdrawnUserPurgeServiceTest {
         snapshotRepository.save(new RankSnapshot(created.leagueId(), leaver.getId(), leaverMember.getId(),
                 KoreaTime.dateOf(clock.instant()), 1_000_000, new BigDecimal("0.00"), 1, clock.instant()));
         loginLogService.record(leaver.getId(), "203.0.113.10");
+        // 떠난 사람이 들고 있던 LG 가 이겨 정산 내역(배당)이 생겼다.
+        Instant started = clock.instant().minus(Duration.ofHours(3));
+        long gameId = fixture.game(KoreaTime.dateOf(clock.instant()), started, 1L, 2L, 0, GameStatus.FINAL, 4, 1,
+                started.plus(Duration.ofHours(3)), null);
+        settlementService.settle(gameId, SettlementSource.COLLECTOR, null, clock.instant());
+        assertThat(countWhere("tb_member_settlements", "user_id", leaver.getId())).isEqualTo(1);
 
         Instant now = clock.instant();
         withdrawService.withdraw(leaver.getId(), now);
@@ -144,6 +163,7 @@ class WithdrawnUserPurgeServiceTest {
         assertThat(countWhere("tb_holdings", "league_member_id", leaverMember.getId())).isZero();
         assertThat(countWhere("tb_league_members", "user_id", leaver.getId())).isZero();
         assertThat(countWhere("tb_rank_snapshots", "user_id", leaver.getId())).isZero();
+        assertThat(countWhere("tb_member_settlements", "user_id", leaver.getId())).isZero();
         assertThat(countWhere("tb_league_invites", "inviter_user_id", leaver.getId())).isZero();
         assertThat(countWhere("tb_user_agreements", "user_id", leaver.getId())).isZero();
         assertThat(countWhere("tb_analytics_consent", "user_id", leaver.getId())).isZero();

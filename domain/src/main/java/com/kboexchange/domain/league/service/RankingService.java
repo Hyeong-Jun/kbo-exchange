@@ -1,5 +1,6 @@
 package com.kboexchange.domain.league.service;
 
+import com.kboexchange.domain.global.KoreaTime;
 import com.kboexchange.domain.league.domain.League;
 import com.kboexchange.domain.league.domain.LeagueMember;
 import com.kboexchange.domain.league.domain.LeagueNotFoundException;
@@ -37,8 +38,9 @@ import java.util.stream.Collectors;
  * 리그 순위(docs/screens.md LEG-01, docs/api/home.md '순위 응답').
  *
  * <ul>
- *   <li>기준은 '마지막 정산 기준 시즌 수익률'. 정산 배치가 쓴 스냅샷(tb_rank_snapshots)이 있으면 그 날짜 것을 쓰고(SETTLED),
- *       아직 없으면 지금 현금·보유·기준가로 계산한다(LIVE).</li>
+ *   <li>기준은 '마지막 정산 기준 시즌 수익률'. 정산 배치가 쓴 올해(KST) 스냅샷(tb_rank_snapshots)이 있으면 그 날짜 것을 쓰고
+ *       (SETTLED), 아직 없으면 지금 현금·보유·기준가로 계산한다(LIVE). 지난해 스냅샷은 보지 않는다. 1월 1일 시즌 초기화 뒤
+ *       지난 시즌 순위가 새 시즌 순위로 보이지 않게 하기 위해서다.</li>
  *   <li>정렬: 수익률 내림차순, 동률이면 먼저 들어온 사람(joined_at 오름차순). 설계의 '먼저 도달한 사람'은 도달 시각 기록이
  *       없어 6단계에서는 이렇게 둔다(결정 필요).</li>
  *   <li>탈퇴한 멤버(withdrawn_at NOT NULL)는 즉시 빠진다(MY-01 ④).</li>
@@ -117,6 +119,21 @@ public class RankingService {
     public record Valuation(long totalAssets, long holdingsValue, BigDecimal returnPct) {
     }
 
+    /**
+     * 지금 값으로 계산한 한 사람의 순위. 정산 뒤 순위 스냅샷(tb_rank_snapshots)을 쓸 때 쓴다.
+     *
+     * @param rank 1부터. 정렬은 LIVE 순위와 같다
+     */
+    public record LiveScore(int rank, LeagueMember member, long totalAssets, BigDecimal returnPct) {
+    }
+
+    /** 리그의 지금 순위(탈퇴한 멤버 제외). 순위 스냅샷이 이 값을 그대로 저장한다. */
+    public List<LiveScore> liveScores(Long leagueId) {
+        return score(activeMembers(leagueId)).stream()
+                .map(s -> new LiveScore(s.rank(), s.am().member(), s.totalAssets(), s.returnPct()))
+                .toList();
+    }
+
     /** 시즌 수익률 = (총자산 ÷ 시작 자금 − 1) × 100, 소수 둘째 자리 반올림(HALF_UP). 시작 자금이 0이면 0. */
     public static BigDecimal returnPct(long totalAssets, long initialCash) {
         if (initialCash <= 0) {
@@ -146,45 +163,60 @@ public class RankingService {
     }
 
     private LeagueRanking rank(League league, List<ActiveMember> members) {
-        Optional<LocalDate> latest = snapshotRepository.findLatestDate(league.getId());
-        return latest.map(date -> settled(league, members, date)).orElseGet(() -> live(members));
+        LocalDate seasonStart = KoreaTime.dateOf(clock.instant()).withDayOfYear(1);
+        Optional<LocalDate> latest = snapshotRepository.findLatestDateSince(league.getId(), seasonStart);
+        return latest.map(date -> settled(league, members, date, seasonStart)).orElseGet(() -> live(members));
     }
 
-    /** 스냅샷이 없을 때: 지금 값으로 계산. */
-    private LeagueRanking live(List<ActiveMember> members) {
+    /** 지금 값으로 매긴 한 사람. */
+    private record Scored(int rank, ActiveMember am, long totalAssets, BigDecimal returnPct) {
+    }
+
+    /** 지금 현금·보유·기준가로 수익률을 계산해 순위를 매긴다. 수익률 내림차순, 동률이면 먼저 들어온 사람. */
+    private List<Scored> score(List<ActiveMember> members) {
         Map<Long, Long> prices = latestPrices();
-        Map<Long, List<Holding>> holdingsByMember = holdingRepository
+        Map<Long, List<Holding>> holdingsByMember = members.isEmpty() ? Map.of() : holdingRepository
                 .findByLeagueMemberIdIn(members.stream().map(am -> am.member().getId()).toList())
                 .stream()
                 .collect(Collectors.groupingBy(Holding::getLeagueMemberId));
 
-        record Scored(ActiveMember am, BigDecimal returnPct) {
-        }
         List<Scored> scored = new ArrayList<>();
         for (ActiveMember am : members) {
             long total = am.member().getCash()
                     + holdingsValue(holdingsByMember.getOrDefault(am.member().getId(), List.of()), prices);
-            scored.add(new Scored(am, returnPct(total, am.member().getInitialCash())));
+            scored.add(new Scored(0, am, total, returnPct(total, am.member().getInitialCash())));
         }
         scored.sort(Comparator.comparing(Scored::returnPct).reversed()
                 .thenComparing(s -> s.am().member().getJoinedAt())
                 .thenComparing(s -> s.am().member().getUserId()));
 
-        List<LeagueRanking.Row> rows = new ArrayList<>();
+        List<Scored> ranked = new ArrayList<>();
         for (int i = 0; i < scored.size(); i++) {
             Scored s = scored.get(i);
-            rows.add(new LeagueRanking.Row(i + 1, s.am().user().getId(), s.am().user().getNickname(), s.returnPct(),
-                    null, s.am().member().getJoinedAt()));
+            ranked.add(new Scored(i + 1, s.am(), s.totalAssets(), s.returnPct()));
         }
+        return ranked;
+    }
+
+    /** 올해 스냅샷이 없을 때: 지금 값으로 계산. */
+    private LeagueRanking live(List<ActiveMember> members) {
+        List<LeagueRanking.Row> rows = score(members).stream()
+                .map(s -> new LeagueRanking.Row(s.rank(), s.am().user().getId(), s.am().user().getNickname(),
+                        s.returnPct(), null, s.am().member().getJoinedAt()))
+                .toList();
         return new LeagueRanking(RankBasis.LIVE, null, rows);
     }
 
-    /** 스냅샷이 있을 때: 그 날짜의 행을 순위 순으로. 7일 전 스냅샷이 있으면 순위 변화도 함께. */
-    private LeagueRanking settled(League league, List<ActiveMember> members, LocalDate asOf) {
+    /**
+     * 스냅샷이 있을 때: 그 날짜의 행을 순위 순으로. 7일 전 스냅샷이 있으면 순위 변화도 함께.
+     * 7일 전이 지난해면(시즌 초기화 전 시즌) 비교하지 않는다.
+     */
+    private LeagueRanking settled(League league, List<ActiveMember> members, LocalDate asOf, LocalDate seasonStart) {
         Map<Long, ActiveMember> byUser = members.stream()
                 .collect(Collectors.toMap(am -> am.user().getId(), Function.identity()));
-        Map<Long, Integer> previousRank = snapshotRepository
-                .findByLeagueIdAndKstDateOrderByRankNoAsc(league.getId(), asOf.minusDays(RANK_CHANGE_DAYS))
+        LocalDate previousDate = asOf.minusDays(RANK_CHANGE_DAYS);
+        Map<Long, Integer> previousRank = previousDate.isBefore(seasonStart) ? Map.of() : snapshotRepository
+                .findByLeagueIdAndKstDateOrderByRankNoAsc(league.getId(), previousDate)
                 .stream()
                 .collect(Collectors.toMap(RankSnapshot::getUserId, RankSnapshot::getRankNo, (a, b) -> a));
 

@@ -13,8 +13,8 @@ import java.util.List;
 /**
  * GET /api/home 응답 재료(docs/api/home.md '홈 응답'). 홈의 모든 숫자는 고른 리그 기준이다(HOME-01 ①).
  *
- * @param lastSettlement 어제 정산 요약. 정산 기록(5단계) 전까지는 null
- * @param daysToOpening  개막까지 남은 날. 시즌 구분이 정해지기 전까지는 null
+ * @param lastSettlement 올해 가장 최근 정산일의 내 정산 요약. 올해 정산이 없으면 null
+ * @param daysToOpening  PRE_SEASON 이고 정규시즌 첫 경기 일정이 있을 때 그날까지 남은 날. 아니면 null
  */
 public record HomeView(Instant serverTime,
                        LeagueInfo league,
@@ -73,7 +73,11 @@ public record HomeView(Instant serverTime,
                              long changeAmount) {
     }
 
-    /** 어제 정산(HOME-01 ⑤). 5단계가 채운다. */
+    /**
+     * 어제 정산(HOME-01 ⑤). 올해 가장 최근 정산일 기준.
+     *
+     * @param state DONE, IN_PROGRESS(그날 경기 중 정산 대기), DELAYED(정산 지연)
+     */
     public record LastSettlement(LocalDate kstDate, long priceChange, long dividend, long total, String state) {
     }
 }

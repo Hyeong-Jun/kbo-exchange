@@ -6,9 +6,14 @@ import com.kboexchange.domain.league.domain.InviteNotFoundException;
 import com.kboexchange.domain.league.domain.LeagueFullException;
 import com.kboexchange.domain.league.domain.LeagueNotFoundException;
 import com.kboexchange.domain.league.domain.NotLeagueMemberException;
+import com.kboexchange.domain.market.domain.GameNotFoundException;
 import com.kboexchange.domain.market.domain.PriceNotAvailableException;
 import com.kboexchange.domain.market.domain.TeamNotFoundException;
 import com.kboexchange.domain.order.domain.ClientOrderIdConflictException;
+import com.kboexchange.domain.settlement.domain.AlreadySettledException;
+import com.kboexchange.domain.settlement.domain.GameNotStartedException;
+import com.kboexchange.domain.settlement.domain.InvalidGameResultException;
+import com.kboexchange.domain.user.domain.NotAdminException;
 import com.kboexchange.domain.user.domain.RequiredAgreementMissingException;
 import com.kboexchange.domain.user.domain.UserNotFoundException;
 import org.slf4j.Logger;
@@ -104,6 +109,39 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleClientOrderIdConflict(ClientOrderIdConflictException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ErrorResponse("CLIENT_ORDER_ID_CONFLICT", "주문 번호가 겹쳤어요. 시트를 다시 열어 주세요."));
+    }
+
+    // ---- 운영자 수동 정산(docs/api/settlement.md '수동 정산 API') ----
+
+    @ExceptionHandler(GameNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleGameNotFound(GameNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErrorResponse("GAME_NOT_FOUND", "경기를 찾을 수 없어요."));
+    }
+
+    @ExceptionHandler(AlreadySettledException.class)
+    public ResponseEntity<ErrorResponse> handleAlreadySettled(AlreadySettledException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse("ALREADY_SETTLED", "이미 정산된 경기예요."));
+    }
+
+    @ExceptionHandler(GameNotStartedException.class)
+    public ResponseEntity<ErrorResponse> handleGameNotStarted(GameNotStartedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse("GAME_NOT_STARTED", "아직 시작하지 않은 경기예요."));
+    }
+
+    @ExceptionHandler(InvalidGameResultException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidGameResult(InvalidGameResultException e) {
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse("INVALID_SCORE", "결과가 올바르지 않아요. 상태와 점수를 확인해 주세요."));
+    }
+
+    /** 보안 설정이 먼저 막지만, 확인과 처리 사이에 권한이 빠진 경우 업무 규칙 쪽에서 한 번 더 막힌다. */
+    @ExceptionHandler(NotAdminException.class)
+    public ResponseEntity<ErrorResponse> handleNotAdmin(NotAdminException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ErrorResponse("FORBIDDEN", "운영자만 할 수 있어요."));
     }
 
     /** 세션은 살아 있는데 계정이 없는 경우(삭제 배치 뒤). 다시 로그인하게 한다. */

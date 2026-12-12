@@ -1,5 +1,6 @@
 package com.kboexchange.api.global.config;
 
+import com.kboexchange.api.auth.security.AdminAuthorizationManager;
 import com.kboexchange.api.auth.security.JsonAuthErrorHandlers;
 import com.kboexchange.api.auth.security.KakaoAuthorizationRequestResolver;
 import com.kboexchange.api.auth.security.KakaoLoginSuccessHandler;
@@ -24,6 +25,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
  *   <li>세션: 서버 세션 + HttpOnly 쿠키(Spring Session JDBC). JWT는 쓰지 않는다</li>
  *   <li>CSRF: XSRF-TOKEN 쿠키 + X-XSRF-TOKEN 헤더</li>
  *   <li>미인증 API 요청은 302가 아니라 401 JSON</li>
+ *   <li>/api/admin/** 는 운영자(tb_users.role = ADMIN)만. 역할은 요청마다 DB 에서 읽는다. 아니면 403 JSON</li>
  * </ul>
  */
 @Configuration
@@ -41,7 +43,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    ClientRegistrationRepository clientRegistrationRepository,
                                                    KakaoLoginSuccessHandler kakaoLoginSuccessHandler,
-                                                   SecurityContextRepository securityContextRepository) throws Exception {
+                                                   SecurityContextRepository securityContextRepository,
+                                                   AdminAuthorizationManager adminAuthorizationManager) throws Exception {
         http
                 .securityContext(sc -> sc.securityContextRepository(securityContextRepository))
                 .csrf(csrf -> csrf
@@ -52,6 +55,7 @@ public class SecurityConfig {
                         // 초대 코드 미리보기는 로그인 없이도 볼 수 있다(docs/api/league.md). 참여(POST)는 로그인 필요.
                         .requestMatchers(HttpMethod.GET, "/api/invites/*").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/api/admin/**").access(adminAuthorizationManager)
                         .anyRequest().authenticated())
                 .oauth2Login(oauth -> oauth
                         .authorizationEndpoint(a -> a

@@ -35,7 +35,7 @@ public record TeamDetailView(Instant serverTime,
      * 최근 경기 한 줄. 경기가 없는 날은 gameId 부터 모두 null.
      *
      * @param changePct        그 경기로 바뀐 변동률. 아직 정산 전이면 null
-     * @param dividendPerShare 주당 배당(P). 배당 기록은 5단계에 생기므로 지금은 항상 null
+     * @param dividendPerShare 주당 배당(P). 정산된 경기에서 이겼으면 그 경기의 주당 배당, 지거나 비기면 0, 미정산·취소면 null
      */
     public record RecentGame(LocalDate gameDate, Long gameId, String opponentShortName, GameResult result,
                              BigDecimal changePct, Long dividendPerShare) {

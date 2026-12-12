@@ -1,4 +1,12 @@
-# batch 모듈 테스트 프로필(test). 메인 application.yml 위에 DB 주소만 덮어쓴다. 테스트 전용 DB kbo_exchange_test를 쓴다.
+# batch 모듈 테스트 프로필(test). 메인 application.yml 위에 DB 주소를 덮어쓰고 스케줄링을 끈다.
+# 테스트 전용 DB kbo_exchange_test를 쓴다. 1분·5분 작업이 테스트 데이터를 건드리지 않게 테스트가 작업을 직접 부른다.
 spring:
   datasource:
     url: "jdbc:mariadb://localhost:3306/kbo_exchange_test?sessionVariables=time_zone='+00:00'"
+
+app:
+  scheduling:
+    enabled: false
+  ops-alert:
+    # 개발 PC 환경 변수에 실제 웹훅 주소가 있어도 테스트가 보내지 않게 비운다. 웹훅 테스트는 모의 서버 주소를 넣는다.
+    webhook-url: ""

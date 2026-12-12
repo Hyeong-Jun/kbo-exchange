@@ -2,12 +2,18 @@ package com.kboexchange.domain.market.repository;
 
 import com.kboexchange.domain.market.domain.Game;
 import com.kboexchange.domain.market.domain.GameStatus;
+import com.kboexchange.domain.market.domain.GameType;
+import com.kboexchange.domain.market.domain.PostseasonRound;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface GameRepository extends JpaRepository<Game, Long> {
 
@@ -26,8 +32,31 @@ public interface GameRepository extends JpaRepository<Game, Long> {
                                     @Param("from") LocalDate from,
                                     @Param("to") LocalDate to);
 
-    /** 그 시즌 연도에 경기가 하나라도 있는지. 홈의 개막 전/시즌 중 구분(시즌 구분이 정해지기 전 임시 기준). */
-    boolean existsBySeasonYear(int seasonYear);
+    /**
+     * 경기 행을 잠그고 읽는다(SELECT ... FOR UPDATE). 정산과 운영자 수동 입력이 같은 경기를 두 번 정산하지 못하게 한다.
+     * 트랜잭션 안에서만 부른다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select g from Game g where g.id = :id")
+    Optional<Game> findByIdForUpdate(@Param("id") Long id);
+
+    /** 출처 쪽 경기 ID로 찾는다. */
+    Optional<Game> findBySourceAndSourceGameId(String source, String sourceGameId);
+
+    /** 출처 쪽 경기 ID로 잠그고 읽는다. 수집기가 고칠 때 운영자 수동 입력·정산과 겹치지 않게 한다. 트랜잭션 안에서만. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select g from Game g where g.source = :source and g.sourceGameId = :sourceGameId")
+    Optional<Game> findBySourceGameForUpdate(@Param("source") String source,
+                                             @Param("sourceGameId") String sourceGameId);
+
+    /** 종료됐는데 정산되지 않은 경기(점수가 이상한 것도 포함). 종료 시각 순. 정산 순서와 지연 알림에 쓴다. */
+    List<Game> findByStatusAndSettledAtIsNullOrderByFinalAtAscIdAsc(GameStatus status);
+
+    /** 그 시즌에 시작 시각이 지난 그 종류(정규시즌) 경기가 있는지. 시즌 상태(개막 전/시즌 중) 판정. */
+    boolean existsBySeasonYearAndGameTypeAndStartsAtLessThanEqual(int seasonYear, GameType gameType, Instant now);
+
+    /** 그 시즌 어떤 라운드의 정산된 경기. 한국시리즈 4승(시즌 끝) 판정. */
+    List<Game> findBySeasonYearAndPostseasonRoundAndSettledAtIsNotNull(int seasonYear, PostseasonRound round);
 
     /** 어떤 상태이면서 아직 정산되지 않은 경기(예: 중단된 경기). 날짜와 상관없이 마감을 이어 가는 데 쓴다. */
     List<Game> findByStatusAndSettledAtIsNull(GameStatus status);

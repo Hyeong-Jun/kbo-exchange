@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * GET /api/home 응답(docs/api/home.md '홈 응답'). 시각은 UTC ISO, 날짜는 YYYY-MM-DD.
- * lastSettlement 와 daysToOpening 은 5단계 전까지 null 이다.
+ * lastSettlement 는 올해 정산이 없으면 null, daysToOpening 은 개막 전이고 개막일이 정해졌을 때만 값이 있다.
  */
 public record HomeResponse(Instant serverTime,
                            League league,

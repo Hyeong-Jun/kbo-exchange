@@ -13,9 +13,12 @@ import com.kboexchange.domain.league.service.LeagueService;
 import com.kboexchange.domain.league.service.RankingService;
 import com.kboexchange.domain.market.GameFixture;
 import com.kboexchange.domain.market.domain.GameStatus;
+import com.kboexchange.domain.market.domain.PostseasonRound;
 import com.kboexchange.domain.order.domain.OrderSide;
 import com.kboexchange.domain.order.dto.PlaceOrderCommand;
 import com.kboexchange.domain.order.service.OrderService;
+import com.kboexchange.domain.settlement.domain.SettlementSource;
+import com.kboexchange.domain.settlement.service.GameSettlementService;
 import com.kboexchange.domain.user.domain.User;
 import com.kboexchange.domain.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +40,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -60,6 +64,8 @@ class HomeQueryServiceTest {
     private LeagueService leagueService;
     @Autowired
     private OrderService orderService;
+    @Autowired
+    private GameSettlementService settlementService;
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -138,7 +144,11 @@ class HomeQueryServiceTest {
     void holdingsSortedByValuation() {
         buy(LG, 10);   // 100,000
         buy(SSG, 30);  // 300,000 → 현금 600,000
-        fixture.price(LG, KoreaTime.dateOf(clock.instant()), null, 10_200, BigDecimal.valueOf(2.00));
+        // 정산된 경기가 만든 가격 행(경기 없는 행은 개막가라 등락을 0 으로 본다).
+        Instant now = clock.instant();
+        long gameId = fixture.game(KoreaTime.dateOf(now), now.minus(Duration.ofHours(3)), LG, OB, 0, GameStatus.FINAL,
+                5, 4, now.minus(Duration.ofMinutes(5)), now.minus(Duration.ofMinutes(1)));
+        fixture.price(LG, KoreaTime.dateOf(now), gameId, 10_200, BigDecimal.valueOf(2.00));
 
         HomeView view = home();
 
@@ -201,7 +211,7 @@ class HomeQueryServiceTest {
     }
 
     @Test
-    @DisplayName("모두 시작 전이면 BEFORE_FIRST 와 가장 이른 시작 시각, 내가 가진 구단은 iHold 로 표시되고 시즌 중이 된다")
+    @DisplayName("모두 시작 전이면 BEFORE_FIRST 와 가장 이른 시작 시각, 내가 가진 구단은 iHold 로 표시되고 아직 개막 전이다")
     void beforeFirstGame() {
         Instant now = clock.instant();
         Instant later = now.plus(Duration.ofHours(2));
@@ -221,7 +231,7 @@ class HomeQueryServiceTest {
         assertThat(first.iHoldHome()).isFalse();
         assertThat(first.iHoldAway()).isTrue();
         assertThat(first.status()).isEqualTo(GameStatus.SCHEDULED);
-        assertThat(home().seasonState()).isEqualTo(SeasonState.IN_SEASON);
+        assertThat(home().seasonState()).isEqualTo(SeasonState.PRE_SEASON); // 정규시즌 경기가 아직 시작하지 않았다
     }
 
     @Test
@@ -255,5 +265,91 @@ class HomeQueryServiceTest {
         assertThat(t.games()).hasSize(1); // 취소 경기도 목록에는 보인다('취소' 표시)
         assertThat(t.games().get(0).status()).isEqualTo(GameStatus.CANCELED);
         assertThat(t.firstStartsAt()).isNull();
+    }
+
+    // ---- 시즌 상태(docs/api/settlement.md '시즌 상태') ----
+
+    @Test
+    @DisplayName("올해 정규시즌 경기가 하나라도 시작했으면 IN_SEASON, 한국시리즈에서 4승한 구단이 생기면 OFF_SEASON")
+    void seasonStateByRegularGamesAndKoreanSeries() {
+        Instant now = clock.instant();
+        LocalDate today = KoreaTime.dateOf(now);
+        Instant started = now.minus(Duration.ofHours(5));
+        fixture.game(today, started, SSG, KT, 0, GameStatus.SCHEDULED, null, null, null, null);
+        assertThat(home().seasonState()).isEqualTo(SeasonState.IN_SEASON);
+        assertThat(home().daysToOpening()).isNull();
+
+        for (int i = 0; i < 3; i++) {
+            fixture.postseasonGame(today, started, LG, OB, PostseasonRound.KOREAN_SERIES, GameStatus.FINAL, 5, 3,
+                    started.plus(Duration.ofHours(3)), started.plus(Duration.ofHours(3)));
+        }
+        fixture.postseasonGame(today, started, OB, LG, PostseasonRound.KOREAN_SERIES, GameStatus.FINAL, 2, 2,
+                started.plus(Duration.ofHours(3)), started.plus(Duration.ofHours(3))); // 무승부는 승수에 안 센다
+        fixture.postseasonGame(today, started, OB, LG, PostseasonRound.PLAYOFF, GameStatus.FINAL, 1, 7,
+                started.plus(Duration.ofHours(3)), started.plus(Duration.ofHours(3))); // 다른 라운드
+        assertThat(home().seasonState()).as("한국시리즈 3승").isEqualTo(SeasonState.IN_SEASON);
+
+        fixture.postseasonGame(today, started, OB, LG, PostseasonRound.KOREAN_SERIES, GameStatus.FINAL, 1, 4,
+                started.plus(Duration.ofHours(3)), started.plus(Duration.ofHours(3)));
+        assertThat(home().seasonState()).isEqualTo(SeasonState.OFF_SEASON);
+    }
+
+    @Test
+    @DisplayName("개막 전이면 daysToOpening 은 tb_seasons.opening_date 까지 남은 날, 개막일이 없으면 null")
+    void daysToOpeningFromSeasonRow() {
+        LocalDate today = KoreaTime.dateOf(clock.instant());
+        assumeTrue(today.plusDays(3).getYear() == today.getYear(), "개막일은 같은 해여야 한다(12월 29일 이후면 건너뜀)");
+        int year = today.getYear();
+        boolean existed = jdbc.sql("SELECT COUNT(*) FROM tb_seasons WHERE season_year = :y").param("y", year)
+                .query(Long.class).single() > 0;
+        assertThat(home().daysToOpening()).isNull();
+
+        jdbc.sql("""
+                        INSERT INTO tb_seasons (season_year, opening_date, created_at, updated_at)
+                        VALUES (:y, :d, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                        ON DUPLICATE KEY UPDATE opening_date = VALUES(opening_date)""")
+                .param("y", year).param("d", today.plusDays(3)).update();
+        try {
+            HomeView view = home();
+            assertThat(view.seasonState()).isEqualTo(SeasonState.PRE_SEASON);
+            assertThat(view.daysToOpening()).isEqualTo(3);
+        } finally {
+            if (existed) {
+                jdbc.sql("UPDATE tb_seasons SET opening_date = NULL WHERE season_year = :y").param("y", year).update();
+            } else {
+                jdbc.sql("DELETE FROM tb_seasons WHERE season_year = :y").param("y", year).update();
+            }
+        }
+    }
+
+    // ---- 어제 정산(docs/api/settlement.md '읽기 쪽 바뀌는 것') ----
+
+    @Test
+    @DisplayName("어제 정산은 가장 최근 정산일의 내 정산 내역 합계이고, 그날 남은 경기가 있으면 IN_PROGRESS, 지연이면 DELAYED")
+    void lastSettlementSumsMyLines() {
+        buy(LG, 10);
+        buy(OB, 5);
+        Instant now = clock.instant();
+        LocalDate today = KoreaTime.dateOf(now);
+        long gameId = fixture.game(today, now.minus(Duration.ofHours(3)), LG, OB, 0, GameStatus.FINAL, 5, 4,
+                now.minus(Duration.ofMinutes(5)), null);
+        settlementService.settle(gameId, SettlementSource.COLLECTOR, null, now);
+
+        HomeView.LastSettlement done = home().lastSettlement();
+        assertThat(done).isNotNull();
+        assertThat(done.kstDate()).isEqualTo(today);
+        assertThat(done.priceChange()).isEqualTo(2_000L - 1_000L); // LG 10주 +200, 두산 5주 -200
+        assertThat(done.dividend()).isEqualTo(500L);               // LG 주당 50P × 10주
+        assertThat(done.total()).isEqualTo(1_500L);
+        assertThat(done.state()).isEqualTo("DONE");
+
+        long pending = fixture.game(today, now.minus(Duration.ofHours(3)), SSG, KT, 0, GameStatus.FINAL, 3, 2,
+                now.minus(Duration.ofMinutes(5)), null);
+        assertThat(home().lastSettlement().state()).isEqualTo("IN_PROGRESS");
+
+        jdbc.sql("UPDATE tb_games SET final_at = :at WHERE id = :id")
+                .param("at", java.time.LocalDateTime.ofInstant(now.minus(Duration.ofMinutes(40)), java.time.ZoneOffset.UTC))
+                .param("id", pending).update();
+        assertThat(home().lastSettlement().state()).isEqualTo("DELAYED");
     }
 }

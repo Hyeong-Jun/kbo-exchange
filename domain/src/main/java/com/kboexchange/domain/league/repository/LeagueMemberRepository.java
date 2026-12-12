@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +24,19 @@ public interface LeagueMemberRepository extends JpaRepository<LeagueMember, Long
     @Query("select m from LeagueMember m where m.leagueId = :leagueId and m.userId = :userId")
     Optional<LeagueMember> findByLeagueIdAndUserIdForUpdate(@Param("leagueId") Long leagueId,
                                                             @Param("userId") Long userId);
+
+    /**
+     * 여러 멤버 행을 ID 순서로 잠그고 읽는다. 정산이 배당을 넣을 때 쓴다. 주문과 같은 행을 두고 줄을 서므로
+     * 주문 중인 사람의 현금을 덮어쓰지 않는다. 트랜잭션 안에서만 부른다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from LeagueMember m where m.id in :ids order by m.id")
+    List<LeagueMember> findAllByIdInForUpdate(@Param("ids") Collection<Long> ids);
+
+    /** 시즌 초기화: 모든 멤버의 현금과 시작 자금을 새 시즌 시작 자금으로 돌린다. */
+    @Modifying(flushAutomatically = true)
+    @Query("update LeagueMember m set m.cash = :initialCash, m.initialCash = :initialCash")
+    int resetAllCash(@Param("initialCash") long initialCash);
 
     boolean existsByLeagueIdAndUserId(Long leagueId, Long userId);
 

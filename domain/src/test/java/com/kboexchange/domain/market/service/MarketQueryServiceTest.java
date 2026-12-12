@@ -14,6 +14,8 @@ import com.kboexchange.domain.market.dto.TeamsView;
 import com.kboexchange.domain.order.domain.OrderSide;
 import com.kboexchange.domain.order.dto.PlaceOrderCommand;
 import com.kboexchange.domain.order.service.OrderService;
+import com.kboexchange.domain.settlement.domain.SettlementSource;
+import com.kboexchange.domain.settlement.service.GameSettlementService;
 import com.kboexchange.domain.user.domain.User;
 import com.kboexchange.domain.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -49,6 +51,8 @@ class MarketQueryServiceTest {
     private MarketQueryService queryService;
     @Autowired
     private OrderService orderService;
+    @Autowired
+    private GameSettlementService settlementService;
     @Autowired
     private LeagueService leagueService;
     @Autowired
@@ -179,6 +183,34 @@ class MarketQueryServiceTest {
         assertThat(first.result()).isEqualTo(GameResult.LOSS);
         assertThat(first.changePct()).isEqualByComparingTo("-2.60");
         assertThat(detail.recentGames().get(1).gameId()).isNull();
+    }
+
+    @Test
+    @DisplayName("최근 경기의 주당 배당: 정산된 경기에서 이겼으면 그 경기의 주당 배당, 졌으면 0, 미정산이면 null")
+    void recentGamesDividendPerShare() {
+        Instant now = clock.instant();
+        LocalDate yesterday = KoreaTime.dateOf(now).minusDays(1);
+        LocalDate twoDaysAgo = yesterday.minusDays(1);
+        Instant startedYesterday = now.minus(Duration.ofDays(1));
+        long won = fixture.game(twoDaysAgo, startedYesterday.minus(Duration.ofDays(1)), LG, OB, 0, GameStatus.FINAL,
+                7, 2, startedYesterday.minus(Duration.ofDays(1)).plus(Duration.ofHours(3)), null);
+        settlementService.settle(won, SettlementSource.COLLECTOR, null, now);
+        long unsettled = fixture.game(yesterday, startedYesterday, OB, LG, 0, GameStatus.FINAL, 4, 3,
+                startedYesterday.plus(Duration.ofHours(3)), null);
+
+        TeamDetailView lg = queryService.teamDetail(user.getId(), LG, leagueId);
+        TeamDetailView.RecentGame lgYesterday = lg.recentGames().get(0);
+        assertThat(lgYesterday.gameId()).isEqualTo(unsettled);
+        assertThat(lgYesterday.dividendPerShare()).isNull();
+        TeamDetailView.RecentGame lgWon = lg.recentGames().get(1);
+        assertThat(lgWon.gameId()).isEqualTo(won);
+        assertThat(lgWon.result()).isEqualTo(GameResult.WIN);
+        assertThat(lgWon.dividendPerShare()).isEqualTo(50L); // 경기 전 10,000P × 0.5%
+        assertThat(lgWon.changePct()).isEqualByComparingTo("3.20"); // 5점 차
+
+        TeamDetailView.RecentGame obLost = queryService.teamDetail(user.getId(), OB, leagueId).recentGames().get(1);
+        assertThat(obLost.gameId()).isEqualTo(won);
+        assertThat(obLost.dividendPerShare()).isZero();
     }
 
     @Test

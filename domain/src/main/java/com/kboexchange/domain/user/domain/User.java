@@ -2,6 +2,8 @@ package com.kboexchange.domain.user.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -34,6 +36,11 @@ public class User {
     @Column(name = "is_internal", nullable = false)
     private boolean internal;
 
+    /** 역할. 운영자는 ADMIN(DB에서 직접 지정). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 10)
+    private UserRole role;
+
     /** 초대한 사용자 ID. 그 사람이 탈퇴하면 비운다. */
     @Column(name = "invited_by")
     private Long invitedBy;
@@ -58,6 +65,7 @@ public class User {
         this.kakaoId = Objects.requireNonNull(kakaoId, "kakaoId");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.internal = false;
+        this.role = UserRole.USER;
     }
 
     /** 카카오 인증을 마치고 약관에 동의한 사람의 계정을 만든다. */
@@ -67,6 +75,11 @@ public class User {
 
     public boolean isWithdrawn() {
         return withdrawnAt != null;
+    }
+
+    /** 운영자인지. 탈퇴했으면 운영자로 보지 않는다. */
+    public boolean isAdmin() {
+        return role == UserRole.ADMIN && !isWithdrawn();
     }
 
     /**
@@ -108,6 +121,10 @@ public class User {
 
     public boolean isInternal() {
         return internal;
+    }
+
+    public UserRole getRole() {
+        return role;
     }
 
     public Long getInvitedBy() {
