@@ -51,7 +51,7 @@ public final class PriceChangeCalculator {
         return BigDecimal.valueOf(priceBefore).multiply(factor).setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
 
-    /** 주당 배당(P). 이긴 구단의 경기 전 기준가 기준, 1P 미만 버림. 예: 12,480 × 0.5% = 62.4 → 62. */
+    /** 주당 배당(P). 이긴 구단의 경기 전 기준가 기준, 1P 미만 버림. 예: 12,480 × 0.2% = 24.96 → 24. */
     public long dividendPerShare(long winnerPriceBefore) {
         return BigDecimal.valueOf(winnerPriceBefore)
                 .multiply(rule.dividendPct())

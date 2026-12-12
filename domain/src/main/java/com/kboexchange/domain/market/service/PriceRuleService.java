@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 
 /**
- * 가격 규칙 조회. 수치(2%, 0.3%p, 최대 4%, 0.5%, 1,000,000P)는 코드 상수로 두지 않고 여기서 읽는다.
+ * 가격 규칙 조회. 수치(2%, 0.3%p, 최대 4%, 배당 0.2%, 1,000,000P)는 코드 상수로 두지 않고 여기서 읽는다.
  */
 @Service
 @Transactional(readOnly = true)

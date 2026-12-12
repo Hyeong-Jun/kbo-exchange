@@ -205,7 +205,7 @@ class MarketQueryServiceTest {
         TeamDetailView.RecentGame lgWon = lg.recentGames().get(1);
         assertThat(lgWon.gameId()).isEqualTo(won);
         assertThat(lgWon.result()).isEqualTo(GameResult.WIN);
-        assertThat(lgWon.dividendPerShare()).isEqualTo(50L); // 경기 전 10,000P × 0.5%
+        assertThat(lgWon.dividendPerShare()).isEqualTo(20L); // 경기 전 10,000P × 0.2%(V8)
         assertThat(lgWon.changePct()).isEqualByComparingTo("3.20"); // 5점 차
 
         TeamDetailView.RecentGame obLost = queryService.teamDetail(user.getId(), OB, leagueId).recentGames().get(1);

@@ -202,7 +202,7 @@ class AdminGameFlowTest {
                 .andExpect(jsonPath("$.settled").value(true))
                 .andExpect(jsonPath("$.homePrice").value(10_200))
                 .andExpect(jsonPath("$.awayPrice").value(9_800))
-                .andExpect(jsonPath("$.dividendPerShare").value(50));
+                .andExpect(jsonPath("$.dividendPerShare").value(20));
 
         Map<String, Object> audit = jdbc.sql("SELECT * FROM tb_admin_audit_logs WHERE target_id = :id")
                 .param("id", gameId).query().singleRow();

@@ -105,7 +105,7 @@ H2와 Testcontainers를 쓰지 않는다. 테스트는 환경 변수로 받은 M
 - 테이블은 Flyway SQL(`domain/src/main/resources/db/migration`)로만 만든다. JPA `ddl-auto`는 `validate`다.
 - 모든 실제 테이블 이름은 `tb_`로 시작한다. 문서의 이름(`price_rules`)은 논리 이름이다. Flyway 이력 테이블도 `tb_flyway_schema_history`다.
 - 시각은 UTC로 저장한다. 컬럼은 `DATETIME(6)`, 엔티티는 `Instant`, JDBC 세션 시간대와 Hibernate 시간대를 UTC로 고정한다. 날짜(경기일, 집계일)는 한국 시간으로 나눈다.
-- 수치(2%, 0.3%p, 최대 4%, 0.5%, 1,000,000P)는 코드 상수가 아니라 `tb_price_rules`에서 읽는다. 규칙 한 벌이 한 행이고, 바꿀 때는 새 행을 넣는다.
+- 수치(2%, 0.3%p, 최대 4%, 배당 0.2%, 1,000,000P)는 코드 상수가 아니라 `tb_price_rules`에서 읽는다. 규칙 한 벌이 한 행이고, 바꿀 때는 새 행을 넣는다.
 
 ## 구조 결정
 

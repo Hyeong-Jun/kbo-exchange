@@ -339,8 +339,8 @@ class HomeQueryServiceTest {
         assertThat(done).isNotNull();
         assertThat(done.kstDate()).isEqualTo(today);
         assertThat(done.priceChange()).isEqualTo(2_000L - 1_000L); // LG 10주 +200, 두산 5주 -200
-        assertThat(done.dividend()).isEqualTo(500L);               // LG 주당 50P × 10주
-        assertThat(done.total()).isEqualTo(1_500L);
+        assertThat(done.dividend()).isEqualTo(200L);               // LG 주당 20P × 10주
+        assertThat(done.total()).isEqualTo(1_200L);
         assertThat(done.state()).isEqualTo("DONE");
 
         long pending = fixture.game(today, now.minus(Duration.ofHours(3)), SSG, KT, 0, GameStatus.FINAL, 3, 2,

@@ -33,9 +33,22 @@ class PriceRuleServiceTest {
     private PriceRuleRepository priceRuleRepository;
 
     @Test
-    @DisplayName("V1 마이그레이션의 초안 값 한 행이 들어 있다")
+    @DisplayName("V1 초안 행과 V8 배당 조정 행이 들어 있다")
     void seedRowExists() {
-        assertThat(priceRuleRepository.count()).isEqualTo(1);
+        assertThat(priceRuleRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("2026-12-01 부터는 배당 0.2% 행(V8)을 쓴다. 다른 수치는 초안과 같다")
+    void dividendLoweredFromDecember2026() {
+        PriceRule rule = priceRuleService.ruleFor(LocalDate.of(2027, 3, 28));
+
+        assertThat(rule.getEffectiveFrom()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(rule.getDividendPct()).isEqualByComparingTo("0.20");
+        assertThat(rule.getWinChangePct()).isEqualByComparingTo("2.00");
+        assertThat(rule.getMaxChangePct()).isEqualByComparingTo("4.00");
+        assertThat(rule.getInitialCash()).isEqualTo(1_000_000L);
+        assertThat(priceRuleService.ruleFor(LocalDate.of(2026, 11, 30)).getDividendPct()).isEqualByComparingTo("0.50");
     }
 
     @Test

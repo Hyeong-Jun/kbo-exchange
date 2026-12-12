@@ -58,7 +58,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 정산(docs/api/settlement.md '정산 흐름', '완료 기준')을 실제 DDL 위에서 확인한다.
- * 기준가는 V4 seed 개막가 10,000P, 규칙은 V1 초안(2%, 2점 차부터 0.3%p, 최대 4%, 배당 0.5%).
+ * 기준가는 V4 seed 개막가 10,000P, 규칙은 오늘 경기에 유효한 V8 행(2%, 2점 차부터 0.3%p, 최대 4%, 배당 0.2%).
  * 경기는 테이블에 직접 넣고(수집기 대신), 정산은 서비스로 한다.
  */
 @SpringBootTest
@@ -188,7 +188,7 @@ class GameSettlementServiceTest {
         Map<String, Object> settlement = jdbc.sql("SELECT * FROM tb_settlements WHERE game_id = :g")
                 .param("g", gameId).query().singleRow();
         assertThat(settlement).containsEntry("winner_team_id", LG)
-                .containsEntry("dividend_per_share", 50L)
+                .containsEntry("dividend_per_share", 20L)
                 .containsEntry("home_price_before", 10_000L)
                 .containsEntry("home_price_after", 10_200L)
                 .containsEntry("source", "COLLECTOR");
@@ -199,7 +199,7 @@ class GameSettlementServiceTest {
                         FROM tb_member_settlements WHERE user_id = :u""")
                 .param("u", alice.getId()).query().singleRow();
         assertThat(aliceLine).containsEntry("team_id", LG).containsEntry("qty", 10)
-                .containsEntry("price_change_amount", 2_000L).containsEntry("dividend_amount", 500L);
+                .containsEntry("price_change_amount", 2_000L).containsEntry("dividend_amount", 200L);
         Map<String, Object> bobLine = jdbc.sql("""
                         SELECT team_id, qty, price_change_amount, dividend_amount
                         FROM tb_member_settlements WHERE user_id = :u""")
@@ -207,7 +207,7 @@ class GameSettlementServiceTest {
         assertThat(bobLine).containsEntry("team_id", OB).containsEntry("qty", 5)
                 .containsEntry("price_change_amount", -1_000L).containsEntry("dividend_amount", 0L);
 
-        assertThat(cashOf(alice)).isEqualTo(900_000L + 500L);
+        assertThat(cashOf(alice)).isEqualTo(900_000L + 200L);
         assertThat(cashOf(bob)).isEqualTo(950_000L);
         assertThat(count("SELECT COUNT(*) FROM tb_games WHERE id = ? AND settled_at IS NOT NULL", gameId)).isEqualTo(1);
         assertThat(haltService.haltFor(LG, now).halted()).isFalse();
@@ -229,7 +229,7 @@ class GameSettlementServiceTest {
         assertThat(batch.settledGameIds()).isEmpty();
         assertThat(count("SELECT COUNT(*) FROM tb_settlements WHERE game_id = ?", gameId)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM tb_team_prices WHERE game_id = ?", gameId)).isEqualTo(2);
-        assertThat(cashOf(alice)).isEqualTo(900_500L);
+        assertThat(cashOf(alice)).isEqualTo(900_200L);
     }
 
     @Test
@@ -326,7 +326,7 @@ class GameSettlementServiceTest {
             assertThat(batchWon ^ manualWon).as("정확히 한쪽만 정산").isTrue();
             assertThat(count("SELECT COUNT(*) FROM tb_settlements WHERE game_id = ?", gameId)).isEqualTo(1);
             assertThat(count("SELECT COUNT(*) FROM tb_team_prices WHERE game_id = ?", gameId)).isEqualTo(2);
-            assertThat(cashOf(alice)).isEqualTo(900_500L);
+            assertThat(cashOf(alice)).isEqualTo(900_200L);
             assertThat(count("SELECT COUNT(*) FROM tb_admin_audit_logs WHERE target_id = ?", gameId))
                     .isEqualTo(manualWon ? 1 : 0);
         } finally {
@@ -348,7 +348,7 @@ class GameSettlementServiceTest {
         assertThat(outcome.settled()).isTrue();
         assertThat(outcome.homePrice()).isEqualTo(9_710L);  // 4점 차 패배 -2.9%
         assertThat(outcome.awayPrice()).isEqualTo(10_290L);
-        assertThat(outcome.dividendPerShare()).isEqualTo(50L);
+        assertThat(outcome.dividendPerShare()).isEqualTo(20L);
         Map<String, Object> settlement = jdbc.sql("SELECT source, settled_by_user_id FROM tb_settlements WHERE game_id = :g")
                 .param("g", gameId).query().singleRow();
         assertThat(settlement).containsEntry("source", "ADMIN").containsEntry("settled_by_user_id", admin.getId());
@@ -387,14 +387,14 @@ class GameSettlementServiceTest {
         assertThat(count("SELECT COUNT(*) FROM tb_rank_snapshots WHERE league_id = ? AND kst_date = ?",
                 league.leagueId(), today)).isEqualTo(3);
         assertThat(snapshotReturn(carol, today)).isEqualByComparingTo("0.00");
-        assertThat(snapshotReturn(alice, today)).isEqualByComparingTo("0.25"); // 900,500 + 102,000
+        assertThat(snapshotReturn(alice, today)).isEqualByComparingTo("0.22"); // 900,200 + 102,000
 
         // 운영자가 공식 기록을 보고 SSG 경기 결과를 넣었다 → 다시 찍어 덮어쓴다.
         manualResultService.input(new ManualResultCommand(admin.getId(), ssgGame, GameStatus.FINAL, 3, 2,
                 "203.0.113.7"), now);
         assertThat(count("SELECT COUNT(*) FROM tb_rank_snapshots WHERE league_id = ? AND kst_date = ?",
                 league.leagueId(), today)).isEqualTo(3);
-        assertThat(snapshotReturn(carol, today)).isEqualByComparingTo("0.25"); // 2,000 + 배당 500
+        assertThat(snapshotReturn(carol, today)).isEqualByComparingTo("0.22"); // 2,000 + 배당 200
         assertThat(count("SELECT COUNT(*) FROM tb_games WHERE id = ? AND manual_canceled_at IS NULL", ssgGame))
                 .as("결과를 넣으면 수동 취소 표시가 지워진다").isEqualTo(1);
         assertThat(lgGame).isPositive();
@@ -435,7 +435,7 @@ class GameSettlementServiceTest {
         assertThat(jdbc.sql("SELECT home_price_before FROM tb_settlements WHERE game_id = :g").param("g", second)
                 .query(Long.class).single()).isEqualTo(10_200L);
         assertThat(priceRow(second, LG)).containsEntry("price", 10_435L); // 10,200 × 1.023 = 10,434.6 → 10,435
-        assertThat(cashOf(alice)).isEqualTo(901_010L); // 900,000 + 10주 × 50P + 10주 × 51P
+        assertThat(cashOf(alice)).isEqualTo(900_400L); // 900,000 + 10주 × 20P + 10주 × 20P(10,200 × 0.2% = 20.4 → 20)
     }
 
     @Test
@@ -465,7 +465,7 @@ class GameSettlementServiceTest {
         } finally {
             pool.shutdownNow();
         }
-        assertThat(cashOf(alice)).isEqualTo(900_500L);
+        assertThat(cashOf(alice)).isEqualTo(900_200L);
     }
 
     private static <T> T await(Future<T> future) {
