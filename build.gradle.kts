@@ -30,6 +30,8 @@ subprojects {
 
         tasks.withType<JavaCompile>().configureEach {
             options.encoding = "UTF-8"
+            // @TrackUsage 속성 식(#인자이름)이 인자 이름을 읽는다. Boot 플러그인이 없는 모듈(analytics 테스트)도 같게 둔다.
+            options.compilerArgs.add("-parameters")
         }
 
         tasks.withType<Javadoc>().configureEach {

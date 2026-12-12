@@ -1,5 +1,6 @@
 package com.kboexchange.api.league.controller;
 
+import com.kboexchange.analytics.usage.domain.TrackUsage;
 import com.kboexchange.api.auth.security.AuthenticatedUser;
 import com.kboexchange.api.league.dto.CreateLeagueRequest;
 import com.kboexchange.api.league.dto.CreateLeagueResponse;
@@ -44,7 +45,9 @@ public class LeagueController {
         return MyLeaguesResponse.from(leagueService.myLeagues(user.userId()));
     }
 
+    /** 서버 사용 기록 league_view(league_id). docs/api/analytics.md '이벤트 사전'. */
     @GetMapping("/{leagueId}")
+    @TrackUsage(value = "league_view", props = @TrackUsage.Prop(name = "league_id", value = "#leagueId"))
     public LeagueDetailResponse detail(@AuthenticationPrincipal AuthenticatedUser user,
                                        @PathVariable Long leagueId) {
         return LeagueDetailResponse.from(leagueService.detail(user.userId(), leagueId));

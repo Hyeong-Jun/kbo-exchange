@@ -1,7 +1,9 @@
 package com.kboexchange.domain.season.service;
 
+import com.kboexchange.domain.home.domain.SeasonState;
 import com.kboexchange.domain.market.domain.Game;
 import com.kboexchange.domain.market.domain.GameStatus;
+import com.kboexchange.domain.market.domain.GameType;
 import com.kboexchange.domain.market.domain.PostseasonRound;
 import com.kboexchange.domain.market.repository.GameRepository;
 import com.kboexchange.domain.season.domain.Season;
@@ -9,6 +11,7 @@ import com.kboexchange.domain.season.repository.SeasonRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
@@ -28,6 +31,18 @@ public class SeasonProgressService {
     public SeasonProgressService(SeasonRepository seasonRepository, GameRepository gameRepository) {
         this.seasonRepository = seasonRepository;
         this.gameRepository = gameRepository;
+    }
+
+    /**
+     * 시즌 상태(docs/api/settlement.md '시즌 상태'). 올해 정규시즌 경기가 시작 전이면 PRE_SEASON,
+     * 올해 한국시리즈에서 4승한 구단이 있으면 OFF_SEASON, 그 밖에는 IN_SEASON. 홈(HOME-01)과 내 활동(USR-02)이 같이 쓴다.
+     */
+    public SeasonState seasonState(LocalDate today, Instant now) {
+        int year = today.getYear();
+        if (!gameRepository.existsBySeasonYearAndGameTypeAndStartsAtLessThanEqual(year, GameType.REGULAR, now)) {
+            return SeasonState.PRE_SEASON;
+        }
+        return koreanSeriesOver(year) ? SeasonState.OFF_SEASON : SeasonState.IN_SEASON;
     }
 
     /** 그해 한국시리즈에서 4승한 구단이 있는지(정산된 경기만 센다. 무승부는 세지 않는다). */

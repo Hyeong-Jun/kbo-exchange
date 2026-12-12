@@ -1,5 +1,6 @@
 package com.kboexchange.api.market.controller;
 
+import com.kboexchange.analytics.usage.domain.TrackUsage;
 import com.kboexchange.api.auth.security.AuthenticatedUser;
 import com.kboexchange.api.market.dto.TeamDetailResponse;
 import com.kboexchange.api.market.dto.TeamsResponse;
@@ -33,12 +34,17 @@ public class TeamController {
 
     /**
      * 구단 상세. leagueId 는 필수(내 보유·현금이 들어간다).
-     * 7단계에서 서버 사용 기록 {@code @TrackUsage("team_view")}를 여기 붙인다(docs/screens.md MKT-02 로그).
+     * 서버 사용 기록 team_view(docs/api/analytics.md '이벤트 사전'). from 은 어디서 왔는지(list, ranking, home)이고
+     * 없거나 모르는 값이면 속성에서 뺀다. 화면 응답에는 쓰지 않는다.
      */
     @GetMapping("/{teamId}")
+    @TrackUsage(value = "team_view", props = {
+            @TrackUsage.Prop(name = "team_code", value = "#result.team().code()"),
+            @TrackUsage.Prop(name = "from", value = "#from")})
     public TeamDetailResponse teamDetail(@AuthenticationPrincipal AuthenticatedUser user,
                                          @PathVariable Long teamId,
-                                         @RequestParam Long leagueId) {
+                                         @RequestParam Long leagueId,
+                                         @RequestParam(required = false) String from) {
         return TeamDetailResponse.from(marketQueryService.teamDetail(user.userId(), teamId, leagueId));
     }
 }

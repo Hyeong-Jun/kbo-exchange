@@ -40,6 +40,23 @@ public class AnalyticsConsent {
         this.changedAt = Objects.requireNonNull(changedAt, "changedAt");
     }
 
+    /**
+     * 상태를 바꾼다. 같은 값이면 바꾸지 않고 false(changedAt 그대로, docs/api/analytics.md '사용 통계 동의 API').
+     */
+    public boolean change(ConsentState newState, Instant now) {
+        Objects.requireNonNull(newState, "newState");
+        if (this.state == newState) {
+            return false;
+        }
+        this.state = newState;
+        this.changedAt = Objects.requireNonNull(now, "now");
+        return true;
+    }
+
+    public boolean isOn() {
+        return state == ConsentState.ON;
+    }
+
     public Long getUserId() {
         return userId;
     }

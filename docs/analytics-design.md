@@ -15,9 +15,9 @@
 
 | 출처 | 담는 것 | 믿을 수 있는 정도 | 쓰는 곳 |
 | --- | --- | --- | --- |
-| 업무 테이블 | 가입, 리그 참여, 주문(거절 포함), 배당, 알림 발송 | 가장 정확하다. 서비스의 장부다 | 퍼널 전체, 내 활동의 거래·배당 |
+| 업무 테이블 | 가입, 리그 참여, 주문(거절 포함), 배당(`tb_member_settlements`), 알림 발송(웹 푸시를 만들 때) | 가장 정확하다. 서비스의 장부다 | 퍼널 전체, 내 활동의 거래·배당 |
 | 서버 사용 기록 | 로그인한 사용자의 조회 API 호출(구단 상세, 순위, 내 활동, 리그 화면) | 정확하다. 광고 차단의 영향이 없다 | 활성 사용자, 기능 사용률, 접속일, 많이 본 구단 |
-| 브라우저 이벤트 | API 호출이 없는 화면 동작(메뉴 선택, 초대 공유 버튼, 알림을 눌러 진입, 주문 버튼) | 유실될 수 있다. 보조 지표로만 쓴다 | 기능 사용률 일부, 주문 버튼 → 체결 비교 |
+| 브라우저 이벤트 | API 호출이 없는 화면 동작(화면 진입, 메뉴 선택, 초대 공유 버튼, 주문 버튼, 결산 카드 공유) | 유실될 수 있다. 보조 지표로만 쓴다 | 기능 사용률 일부, 주문 버튼 → 체결 비교 |
 
 **수집 원칙**
 
@@ -54,8 +54,8 @@
 
 | 이벤트 | 붙는 API | 속성 |
 | --- | --- | --- |
-| `team_view` | 구단 상세 조회 | team\_code, from(list/ranking/search/push) |
-| `ranking_view` | 순위 조회 | scope(league/season) |
+| `team_view` | 구단 상세 조회 | team\_code, from(list/ranking/home. 쿼리 `?from=`) |
+| `ranking_view` | 순위 조회 | scope(league) |
 | `league_view` | 리그 화면 조회 | league\_id |
 | `my_activity_view` | 내 활동 조회 | — |
 
@@ -63,15 +63,17 @@
 
 | 이벤트 | 언제 | 속성 |
 | --- | --- | --- |
-| `page_view` | 화면 진입 | screen, from\_screen |
-| `menu_click` | 하단 탭·메뉴 선택 | menu |
+| `page_view` | 화면 진입 | screen, from\_screen(아래 화면 이름) |
+| `menu_click` | 하단 탭, 시세 정렬, 마이 메뉴 | menu(tab/sort/my\_menu), target |
 | `invite_share` | 초대 공유 버튼 | league\_id, invite\_id, channel |
 | `order_submit` | 매수·매도 확정 버튼 | client\_order\_id, side, team\_code |
-| `push_permission` | 알림 권한 응답 | result(granted/denied) |
-| `push_open` | 알림을 눌러 진입 | push\_id, push\_type |
 | `season_share` | 시즌 결산 카드를 공유 시트로 보냈거나 저장을 마쳤을 때. 시트를 닫기만 하면 남기지 않는다 | method(share\_sheet/download), season, mid\_season |
 
-가입 전 이탈은 기기 ID 없이 날짜별 개수만 센다: `signup_start`, `signup_fail`(method, reason). 가입 전에는 아무 식별자도 남기지 않기 위해서다.
+화면 이름: `invite`, `home`, `market`, `team_detail`, `league`, `leagues`, `my`, `my_activity`, `season_card`. 가입 전 화면(로그인, 약관 동의), 개인정보 설정(USR-03), 관리자 화면은 기록하지 않는다. 속성의 형식·허용 값과 수집 API는 `docs/api/analytics.md`가 기준이다.
+
+웹 푸시 이벤트(`push_permission`, `push_open`)와 알림 발송 기록(`push_messages`)은 7단계 뒤로 미뤘다(2026-12-12 결정). 웹 푸시를 만들 때 사전과 ADM-01 기능 사용률의 '알림으로 들어옴'을 함께 더한다.
+
+가입 전 이탈은 이벤트가 아니라 서버의 개수 API(`POST /api/events/signup`, 로그인 없이)로 날짜별 개수만 센다: 가입 시작(`start`), 카카오 인증 취소·실패(`fail`, reason `kakao_cancel`/`other`). 인증 성공과 가입 완료는 서버가 센다. 가입 전에는 기기 ID를 포함해 아무 식별자도 남기지 않기 위해서다.
 
 **업무 테이블에서 바로 읽는 것** (이벤트로 기록하지 않음)
 
@@ -80,8 +82,8 @@
 | 가입 | `users.created_at`, `is_internal` |
 | 리그 생성·참여 | `league_members.joined_at`, `role`(owner/member), `invite_id` |
 | 주문·체결·거절 | `orders.client_order_id`, `status`(FILLED/REJECTED), `reject_reason`, `filled_at` |
-| 배당 | `dividends.paid_at`, `team_code` |
-| 알림 발송 | `push_messages.push_id`, `sent_at` |
+| 배당 | `tb_member_settlements.dividend_amount`, `team_id`, `created_at`(설계 초안의 `dividends`) |
+| 알림 발송 | `push_messages.push_id`, `sent_at`(웹 푸시를 만들 때) |
 | 사용 통계 동의 | `analytics_consent.state`, `changed_at` |
 
 - `invite_id`로 초대 공유와 리그 참여를, `client_order_id`로 주문 버튼과 체결·거절을, `push_id`로 알림 발송과 열람을 잇는다.
@@ -94,7 +96,7 @@
 ```mermaid
 flowchart LR
   subgraph BIZ["업무 흐름 · 분석이 실패해도 영향 없음"]
-    A["가입 · 리그 참여 · 주문 · 정산"] --> T[("업무 테이블<br/>users · league_members · orders · dividends")]
+    A["가입 · 리그 참여 · 주문 · 정산"] --> T[("업무 테이블<br/>users · league_members · orders · member_settlements")]
   end
   S["서버 사용 기록<br/>@TrackUsage 붙은 조회 API"] --> R[("event_raw<br/>원본 90일")]
   B["브라우저 이벤트<br/>POST /api/events"] --> R
@@ -144,11 +146,12 @@ flowchart LR
 | --- | --- | --- | --- |
 | `event_raw` | 이벤트 1개 | `event_id`(PK), `name`, `source`, `user_id`, `anon_id`, `screen`, `props`(JSON), `client_ts`, `event_ts`, `received_at`, `late`, `kst_day`(생성 컬럼) | 90일 |
 | `user_identity` | 기기와 계정 연결 | `(anon_id, user_id)` PK, `linked_at` | 탈퇴 시 삭제 |
-| `user_daily_activity` | 사용자 × 날짜 | `(user_id, kst_day)` PK, `events`, `features`(JSON, 기능별 횟수), has\_server\_activity(서버 기록이 있었던 날인지) | 계정이 있는 동안 |
-| `user_team_daily` | 사용자 × 날짜 × 구단 | `(user_id, kst_day, team_code)` PK, `views` | 계정이 있는 동안 |
+| `user_daily_activity` | 사용자 × 날짜 | `(user_id, kst_day)` PK, `events`, `features`(JSON, 기능별 횟수. `page_view`는 `page_view:home`처럼 화면별), has\_server\_activity(서버 기록·주문·리그 참여가 있었던 날), has\_user\_activity(활성 사용자 판정) | 계정이 있는 동안 |
+| `user_team_daily` | 사용자 × 날짜 × 구단 | `(user_id, kst_day, team_code)` PK, `views`, `last_viewed_at` | 계정이 있는 동안 |
 | `analytics_consent` | 사용자 1명 | `user_id` PK, `state`, `changed_at` | 계정이 있는 동안 |
 | `signup_funnel_daily` | 날짜 × 단계 × 이유 | `(kst_day, step, reason)` PK, `cnt` | 1년 |
 | `analytics_ingest_daily` | 날짜 × 출처 | `(kst_day, source)` PK, `received`, `rejected`(이유별 JSON), `late`, `dropped` | 1년 |
+| `job_runs` | 배치 작업 1개 | `job_name` PK, `locked_until`, `locked_by`, `last_started_at`, `last_finished_at`(일간 요약 잠금, 철회 삭제 완료 시각) | 계속 |
 
 - 시각은 UTC `DATETIME(3)`으로 저장하고, `kst_day = DATE(event_ts + INTERVAL 9 HOUR)` 생성 컬럼에 인덱스를 건다. 한국은 서머타임이 없어서 고정 9시간으로 충분하다. 한 주는 한국 시간 월요일에 시작한다.
 - `event_raw`는 매일 새벽 `received_at`이 90일 지난 행을 1,000개씩 나눠 지운다. 파티션을 쓰지 않으므로 보관 기간이 정확히 90일이다.
@@ -216,7 +219,7 @@ flowchart LR
 | --- | --- |
 | 이번 시즌 거래 횟수, 매수·매도 건수 | `orders` |
 | 수익률 추이, 리그 안 순위 변화 | 일간 수익률·순위 스냅샷(거래소 테이블에 필요) |
-| 받은 배당 합계, 배당을 가장 많이 준 구단 | `dividends` |
+| 받은 배당 합계, 배당을 가장 많이 준 구단 | `tb_member_settlements` |
 | 접속한 날, 최장 연속 접속 | `user_daily_activity` |
 | 가장 많이 본 구단 | `user_team_daily` |
 
@@ -237,7 +240,7 @@ flowchart LR
 - **처리방침**: 수집 항목, 목적(서비스 개선 통계, '내 활동' 제공), 보관 기간, 제3자 제공 없음, 호스팅 위탁, 브라우저에 저장하는 자동 수집 장치(`anon_id`, 이벤트 큐)와 거부 방법, 동의 철회 방법을 적는다.
 - **보관**: `event_raw`는 90일. 사용자별 일간 요약과 구단 조회 기록은 계정이 있는 동안. 가입 전 이탈과 수집 상태는 사람을 가리키는 값이 없는 개수라 1년. 관리자 화면과 DB에 접속한 운영자 기록은 개인정보의 안전성 확보조치 기준 제8조에 따라 1년 이상.
 - **동의 철회**: 즉시 수집을 멈추고, 다음 날 배치에서 그 사용자의 `event_raw`, 일간 요약, 구단 조회 기록을 지운다.
-- **탈퇴**: 다음 날 배치에서 그 사용자의 `event_raw`(연결된 `anon_id` 포함), `user_identity`, 일간 요약, 구단 조회 기록, 동의 기록을 지운다. 지표는 조회할 때 계산하므로 남는 흔적이 없다. 거래 기록(주문, 보유, 현금, 배당, 일간 스냅샷, 리그 참여)도 같은 배치에서 지우고 익명으로 남기지 않는다. 가격이 경기 결과로만 정해져 한 사람의 거래가 다른 사람 숫자에 영향을 주지 않고, 친구 몇 명뿐인 리그에서는 익명으로 바꿔도 누군지 알기 때문이다. 로그인 기록(접속 일시, IP)만 통신비밀보호법(제15조의2, 시행령 제41조)에 따라 별도 테이블에 3개월 보관한 뒤 지운다.
+- **탈퇴**: 다음 날 배치에서 그 사용자의 `event_raw`(로그인 전 기록도 보낸 계정으로 저장되므로 함께), `user_identity`, 일간 요약, 구단 조회 기록, 동의 기록을 지운다. 지표는 조회할 때 계산하므로 남는 흔적이 없다. 거래 기록(주문, 보유, 현금, 배당, 일간 스냅샷, 리그 참여)도 같은 배치에서 지우고 익명으로 남기지 않는다. 가격이 경기 결과로만 정해져 한 사람의 거래가 다른 사람 숫자에 영향을 주지 않고, 친구 몇 명뿐인 리그에서는 익명으로 바꿔도 누군지 알기 때문이다. 로그인 기록(접속 일시, IP)만 통신비밀보호법(제15조의2, 시행령 제41조)에 따라 별도 테이블에 3개월 보관한 뒤 지운다.
 - **관리자 화면**: 집계만 보여 주고, 월로 합쳐도 5명 미만인 코호트는 숨긴다. 특정 사용자의 기록을 보는 화면은 만들지 않는다.
 - **나이**: 가입 화면에서 만 14세 이상인지 확인한다. 만 14세 미만을 받을지, 받는다면 어떤 처리에 법정대리인 동의가 필요한지는 전문가 확인 대상이다.
 

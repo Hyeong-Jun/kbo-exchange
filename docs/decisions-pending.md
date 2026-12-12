@@ -154,3 +154,44 @@
 1. API-Sports POST(연기)는 점수가 하나라도 있으면 SUSPENDED, 없으면 CANCELED. 출처에 서스펜디드 코드가 없어 시작한 뒤 연기된 경기를 CANCELED 로 받으면 거래가 열려 중단 시점 점수를 보고 살 수 있다. 노게임이 POST(점수 있음)로 오면 거래가 막힌 채 남고, 경기 미종료 알림을 받은 운영자가 수동으로 취소한다. 2024 시즌 실제 자료의 노게임은 ABD(3회 1:0)였다
 2. 운영자 수동 취소는 tb_games.manual_canceled_at(V7)으로 표시하고, 수집기는 출처가 같은 날로 무엇을 주든 고치지 않는다. 출처가 다른 날로 옮기면 다시 치르는 경기로 보고 표시를 지운다. 수동 FINAL 은 바로 정산돼 수집기가 어차피 고치지 않는다. 이 규칙이 없으면 운영자가 취소해도 다음 5분 수집이 SUSPENDED·IN_PROGRESS 로 되돌려 거래가 다시 막힌다(5단계 백엔드 코드부터 있던 빈틈)
 3. 5분 수집의 출처 호출은 올해 개막일부터 한국시리즈 4승(정산된 경기)까지만. 그 밖에는 어제·오늘 미정산·미취소 경기가 남았을 때만. 06:00 일정 동기화(하루 1번)는 늘 부른다. 비시즌 5분 호출은 하루 약 577번이라 무료 한도 100번을 넘는다. 한국시리즈 판정은 홈 화면 시즌 상태와 같은 코드(SeasonProgressService)
+
+## 7단계 백엔드 (계약 docs/api/analytics.md 밖에서 정한 것)
+1. 가입 퍼널: domain SignupService 는 커밋 전에 SignupCompleted(userId, at) 스프링 이벤트만 낸다. analytics 의 리스너가 커밋 뒤(AFTER_COMMIT, 트랜잭션 없으면 바로) SIGNUP_DONE 을 센다. 카카오 인증 성공(KAKAO_AUTH_OK)은 api 의 로그인 성공 핸들러가 analytics 기록기를 바로 부른다. 퍼널 저장 예외는 삼키고 가입은 커밋된다
+2. 가입 전 이탈 API: step 이 start·fail 이 아니면 400 INVALID_REQUEST(계약에 없던 응답). fail 의 reason 이 kakao_cancel 이 아니면(없음 포함) other. IP 한도는 request.getRemoteAddr() 기준(forward-headers-strategy native 라 프록시 뒤면 X-Forwarded-For 의 값)
+3. POST /api/events 검사 순서: 요청 한도(429) → 동의(OFF·행 없음·탈퇴면 200 consent OFF, 본문은 보지 않음) → 묶음 검사(400 INVALID_BATCH: 64KB 초과, JSON 객체 아님, sentAt 없음·형식 오류, events 가 배열 아님, 51개 이상). sentAt 없음도 INVALID_BATCH 로 했다. 사전에 없는 화면 이름(screen)은 INVALID_PROPS, eventId·clientTs·anonId 형식 오류는 INVALID_FORMAT, 30자 넘는 screen·20자 넘는 appVersion·platform 은 TOO_LONG. preLogin 인데 anonId 가 없으면 INVALID_FORMAT
+4. 수집 상태 개수: 브라우저 received = 받아들인 수(같은 eventId 재전송 포함), 서버 received = 버퍼가 실제로 저장한 수. dropped = 버퍼가 가득 참 + 저장 실패. 날짜는 받은 시각(received_at)의 한국 날짜. @TrackUsage 속성 식(SpEL)이 실패하거나 필수 속성이 틀리면 서버 INVALID_PROPS 로 센다. 선택 속성이 틀리면(예: 모르는 from) 그 속성만 빼고 남긴다
+5. @TrackUsage 는 응답 상태를 보지 않고 '예외 없이 반환'이면 2xx 로 본다(analytics 가 웹 의존성을 갖지 않게). 지금 붙은 4곳은 정상 반환이 모두 200 이다
+6. 동의 GET: 동의 행이 없으면 { state: OFF, changedAt: null, deletionPending: false }. 동의 시각은 DATETIME(6) 정밀도(마이크로초)로 잘라 저장·응답한다(PUT 응답과 다시 읽은 값이 같게)
+7. 철회 삭제(04:00): OFF 인 사용자는 네 테이블 전부. ON 인데 데이터가 있는 사용자는 changed_at 이전(원본 received_at, 연결 linked_at, 요약 kst_day < changed_at 의 한국 날짜)을 지운다. ON 일 때만 저장하므로 이 규칙이 '껐다가 같은 날 다시 켜도 이전 기록은 지운다'를 만족하고 여러 번 돌아도 같다. 다시 켠 날의 요약은 04:30 일간 요약이 켠 뒤 받은 것으로 다시 만든다
+8. 탈퇴 삭제(03:30): tb_event_raw 는 user_id 로만 지운다. 로그인 전 기록도 보낸 계정의 user_id 로 저장되므로 함께 지워지고, 같은 anon_id 로 다른 계정이 보낸 행은 그 계정 것이라 남긴다(계약 문구를 이렇게 고쳤다). 계정 행이 없는 user_id 의 분석 행(고아)도 지운다
+9. ADM-01 접속 기록: tb_admin_audit_logs.target_id 가 NOT NULL 이라 0 을 넣는다. detail = {"screen":"ADM-01","range":"4w"}. 400(모르는 기간)이면 남기지 않는다
+10. ADM-01 요약: DAU 는 어제 vs 7일 전, WAU 는 어제까지 7일 vs 그 전 7일, MAU 는 어제까지 28일 vs 7일 앞당긴 28일. 비교 창이 가장 이른 일간 요약 날짜보다 앞이면 previous·trend 가 null. D7 은 '7일째가 최근 7일(어제까지) 안에 든 가입자'(가입일이 어제-13 ~ 어제-7) 중 7일째 활성 비율, previous 는 한 주 앞 창의 비율(pct). trend 는 분자 인원 차이 3명 기준
+11. ADM-01 퍼널: steps[].count·pct·display 는 대상 가입자 대비 도달률(5단계만 7일 안에 정산이 있었던 사람 대비). '정산 때 보유'는 7일 창 안의 첫 정산(tb_settlements.created_at) 직전까지의 체결로 다시 쌓은 보유가 하나라도 있으면 참. lowestStep 은 pct(i)/pct(i-1)이 가장 작은 단계(같으면 앞쪽). display 는 작은 표본 규칙을 그대로 쓴다(계약 예시의 "20/20명"은 실제로 "100%")
+12. ADM-01 가입 전 이탈은 코호트 날짜 범위(cohortFrom~cohortTo)의 개수 합이다. 개수 테이블에 사람이 없어 내부 계정·미동의 사용자를 뺄 수 없다. leftAtConsent = max(0, 인증 성공 − 가입 완료)
+13. ADM-01 리텐션: 5명 미만 주는 그 주 월요일의 달(범위 시작보다 앞이면 범위 시작의 달)로 합친다. 합친 행의 cohort 는 "yyyy-MM", label 은 "N월(5명 미만 주 합침)". 칸은 그 행 모든 사람의 그 주차가 끝났을 때만 값이 있고, 아니면 active 0, pct·level null, display "—"(프런트 스키마가 active 를 숫자로 받아서). 활성은 일간 요약 has_user_activity·주문(거절 포함)·리그 참여
+14. ADM-01 기능 사용률: 고정 기능 10개(team_view, ranking_view, league_view, my_activity_view, menu_click, invite_share, order_submit, season_share, buy, sell)는 0명이어도 내려 주고 page_view:{화면}은 쓰인 화면만 더한다. 분모는 WAU. 정렬은 사용자 수 내림차순 → 이름. diff 는 지난 7일과 비교, 빼기 기호 U+2212
+15. ADM-01 경기일: CANCELED 가 아닌 경기가 있는 날. 경기 종료 뒤 2시간 활동은 원본 이벤트(late 제외)·주문·리그 참여 시각으로 본다(일간 요약에는 시각이 없어서). 평균은 날마다 비율의 평균
+16. ADM-01 수집 경고: 받은 수가 0 이면 버린 수나 거부 수가 1 이상일 때 경고. 요약 지연은 한국 시각 05:00 이후 오늘 완료 기록이 없을 때
+17. 내 활동: 응답은 analytics 모듈의 record 를 그대로 쓴다(api 에 같은 모양 DTO 를 두지 않음). 앞으로의 시즌은 PRE_SEASON. 평가 손익의 가격은 그 시즌 tb_team_prices 의 마지막 행(MAX id). 배당 1위가 같으면 구단 번호가 작은 쪽. asOf 는 일간 요약 마지막 완료일 - 1 을 시즌 안으로 자른 값
+18. 일간 요약은 '지금 동의가 ON 이고 탈퇴하지 않은' 사용자만, 동의를 켠 날(changed_at 의 한국 날짜) 이후 날짜와 켠 뒤 받은 원본만 만든다. 내부 계정도 요약은 만든다(지표에서만 뺀다)
+19. 요청 한도는 1분 고정 창(분 경계에서 초기화)이다. 서버가 여러 대면 서버마다 센다
+20. 수치 설정: app.analytics.*(버퍼 10,000, 1초, 중복 10초, 묶음 50개·64KB, late 3일, 한도 30·10, 캐시 5분, 원본 90일, 개수 1년, 삭제 1,000행, 요약 잠금 30분). 게임 규칙 수치가 아니라 설정 테이블이 아닌 yml 에 뒀다
+21. 모든 모듈 컴파일에 -parameters 를 켰다(루트 build.gradle.kts). @TrackUsage 속성 식이 인자 이름(#from)을 읽기 때문(Boot 플러그인이 없는 analytics 테스트도 같게)
+22. 화면 이름에서 login, signup_consent 를 뺐다(코디네이터 결정, 계약에 반영). 가입 전 화면은 기록하지 않는다
+23. 처리방침 초안 제5조 2항을 '로그인 여부 확인 전 큐에 쌓을 수 있음, 로그아웃·OFF 면 보내지 않고 지움'으로 고치고, 로그인 완료 표시(가입 전 이탈 중복 방지)를 3항으로 더했다. 제1조 표의 사용 통계 문구는 가입 화면 문구와 같아 그대로 뒀다
+24. k6 부하 측정은 테스트 소스의 LoadTestServerMain(:api:loadTestServer)이 test 프로필로 서버를 띄우고 세션을 직접 만든다. 측정 동안 사용자 한도를 풀었다. 측정 사용자는 is_internal 이고 끝날 때 지운다
+
+## 7단계 프런트 (계약 docs/api/analytics.md 밖에서 정한 것)
+1. 동의 게이트: 동의를 확인하기 전(로그인 확인 전 포함)에는 이벤트를 `preLogin: true`로 큐에만 쌓는다. 로그인이 확인되고 동의가 ON일 때만 보내고, 로그아웃 상태로 확인되면(`signed_out`) 큐를 비우고 그 뒤로는 쌓지 않는다. 로그인·가입 동의 화면은 page_view를 보내지 않는다(가입 전 화면은 기록하지 않는다)
+2. `from=ranking`을 보내는 곳이 없다. 순위 화면에 구단 상세로 가는 링크가 없어서 값과 파서만 만들어 두었다
+3. 화면 이름 대응: leagues는 `/leagues/new`·`/leagues/join`, league는 `/leagues/[id]`. `/league`(리다이렉트), `/my/withdraw`, `/my/privacy`는 page_view를 보내지 않는다(계약 화면 목록에 없음)
+4. invite_share는 공유나 복사가 끝났을 때만(취소는 안 보냄), 정렬 menu_click은 정렬이 실제로 바뀔 때만 보낸다
+5. 동의 게이트(`components/analytics/analytics-session.tsx`)는 `/api/me`와 GET 동의를 함께 쓰고 로그인 레이아웃((main), invite)에만 붙였다. 가입 동의 화면에는 붙이지 않는다(캐시된 `me=null`이 남으면 가입 직후 로그인 화면으로 튕긴다)
+6. 동의 OFF를 localStorage에 기억해 새로 고친 뒤에도 큐를 만들지 않는다
+7. 사용자가 바뀌거나 로그아웃·탈퇴하면 큐를 버리고 anon_id를 새로 만든다. 로그아웃은 menu_click(logout)을 남기고 최대 1.5초 전송을 시도한 뒤 진행한다. '이 기기에서 로그인한 적 있음' 표시(`kbo.loggedInOnce`)는 탈퇴해도 지우지 않는다
+8. 전송 세부값: 화면을 모르면 `screen` 필드를 뺀다(null 아님). 요청 하나는 64,000바이트 이하, 숨김·닫힘 때 keepalive는 합계 64KB까지 보내고 나머지는 다음 방문에 보낸다. 백오프 10초부터 두 배씩 최대 5분, Retry-After를 따른다. 400이면 그 묶음을 버리고 401이면 게이트를 '확인 전'으로 돌린다. `platform: "web"`, `appVersion`은 package.json 버전
+9. USR-04: 미리보기는 HTML, PNG는 Canvas 2D로 미리 만들어 둔다(Safari는 사용자 클릭 밖의 `share()`를 막는다). 카드의 서비스 주소는 `NEXT_PUBLIC_SITE_URL`, 없으면 현재 origin. 개막 전이면 지난 시즌 카드를 보여 준다
+10. USR-02 '지난주보다'는 7일 전 스냅샷과 비교하고, 그날이 없으면 그 전 가장 가까운 날과 비교한다. /my 하위 화면에도 아래 탭을 둔다
+11. ADM-01 퍼널(코디네이터가 고침): 서버의 `count·pct·display`는 가입자 대비 도달률이라, 막대 오른쪽의 '이전 단계의 N%'와 부제의 가장 낮은 전환 값은 프런트가 나눠 구한다. 분모가 같은 단계는 인원끼리 나누고 이전 단계가 10명 미만이면 '3/4명'. 분모가 다른 5단계는 도달률끼리 나누고(서버 lowestStep과 같은 계산), 어느 한쪽이 10명 미만이면 비율 대신 '정산 대상의 2/5명'. 제목은 5단계 분모 기준 'N명 중 M명(38%)'이고, 7일 안에 정산된 경기가 없으면 '첫 정산 보유는 아직 셀 수 없어요'
+12. ADM-01 그 밖: DAU 날짜 라벨은 `ingest.kstDay`. 프로토타입의 '월요일 대비' 부제는 뺐다. 프런트에서 관리자 권한을 보지 않고 서버의 403을 받아 '관리자만 볼 수 있는 화면이에요'를 보여 준다. 비교 막대 회색(#B7BEC9)은 대비 기준에 못 미쳐 막대마다 값을 적고 화면 낭독기용 표를 같이 넣었다
+13. Zod를 느슨하게 둔 곳: admin `asOf`, `lateRatio`, `summaryFinishedAt`, `pct`, `changedAt`, returnSeries `rank`는 null을 허용한다

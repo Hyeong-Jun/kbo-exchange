@@ -60,6 +60,17 @@ app:
     settlement-delay-allowance: 30m
     # 구단 상세 '최근 경기' 줄 수(경기 없는 날 포함).
     recent-game-days: 10
+  analytics:
+    # 사용자 행동 분석(docs/api/analytics.md). 값을 바꾸면 계약 문서도 같이 고친다.
+    buffer-capacity: 10000          # 서버 사용 기록 메모리 큐. 가득 차면 버리고 dropped 로 센다
+    flush-interval: 1s              # 큐와 수집 카운터를 DB 에 쓰는 간격
+    dedup-window: 10s               # 같은 사용자·같은 이벤트(이름 + 속성)를 한 번으로 세는 시간
+    max-batch-events: 50            # POST /api/events 한 번에 받는 최대 이벤트 수
+    max-batch-bytes: 65536          # POST /api/events 본문 최대 크기(64KB)
+    late-after: 3d                  # 이보다 늦게 온 이벤트는 저장하되 집계에서 뺀다
+    ingest-requests-per-minute: 30  # POST /api/events 사용자당 1분 한도(넘으면 429)
+    signup-requests-per-minute: 10  # POST /api/events/signup IP 당 1분 한도(넘으면 204 로 받고 세지 않음)
+    metrics-cache-ttl: 5m           # 관리자 지표 캐시
 
 server:
   port: 8080

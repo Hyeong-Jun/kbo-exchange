@@ -1,7 +1,7 @@
 package com.kboexchange.api.auth.security;
 
-import com.kboexchange.domain.analytics.domain.SignupFunnelStep;
-import com.kboexchange.domain.analytics.service.SignupFunnelRecorder;
+import com.kboexchange.analytics.signup.domain.SignupFunnelStep;
+import com.kboexchange.analytics.signup.service.SignupFunnelRecorder;
 import com.kboexchange.domain.user.domain.User;
 import com.kboexchange.domain.user.service.LoginLogService;
 import com.kboexchange.domain.user.service.UserService;

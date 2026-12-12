@@ -21,6 +21,11 @@ public class AdminAuditLog {
     /** 경기 결과 수동 입력(POST /api/admin/games/{gameId}/result). */
     public static final String ACTION_GAME_RESULT_INPUT = "GAME_RESULT_INPUT";
     public static final String TARGET_GAME = "GAME";
+    /** 관리자 분석 화면 접속(GET /api/admin/analytics, ADM-01). 개인정보의 안전성 확보조치 기준 제8조, 1년 이상 보관. */
+    public static final String ACTION_ANALYTICS_VIEW = "ANALYTICS_VIEW";
+    /** 대상이 화면이면 target_id 는 0(화면에는 ID 가 없다). 어느 화면인지는 detail 에 적는다. */
+    public static final String TARGET_SCREEN = "SCREEN";
+    public static final long NO_TARGET_ID = 0L;
     private static final int MAX_DETAIL_LENGTH = 1000;
 
     @Id

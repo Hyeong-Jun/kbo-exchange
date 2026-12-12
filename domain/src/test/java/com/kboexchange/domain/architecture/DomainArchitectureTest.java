@@ -22,6 +22,12 @@ class DomainArchitectureTest {
             .because("domain 모듈은 api와 batch 양쪽에서 쓰는 순수 업무 규칙이다");
 
     @ArchTest
+    static final ArchRule domain_모듈은_analytics를_모른다 = noClasses()
+            .should().dependOnClassesThat()
+            .resideInAPackage("com.kboexchange.analytics..")
+            .because("분석에 알릴 일은 스프링 이벤트로만 낸다(docs/api/analytics.md '모듈과 의존')");
+
+    @ArchTest
     static final ArchRule 엔티티와_규칙은_서비스_리포지토리_DTO에_의존하지_않는다 = noClasses()
             .that().resideInAPackage("com.kboexchange.domain.*.domain..")
             .should().dependOnClassesThat()

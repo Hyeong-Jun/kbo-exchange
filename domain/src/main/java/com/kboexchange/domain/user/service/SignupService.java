@@ -1,11 +1,10 @@
 package com.kboexchange.domain.user.service;
 
-import com.kboexchange.domain.analytics.domain.SignupFunnelStep;
-import com.kboexchange.domain.analytics.service.SignupFunnelRecorder;
 import com.kboexchange.domain.user.domain.AgreementType;
 import com.kboexchange.domain.user.domain.AnalyticsConsent;
 import com.kboexchange.domain.user.domain.ConsentState;
 import com.kboexchange.domain.user.domain.RequiredAgreementMissingException;
+import com.kboexchange.domain.user.domain.SignupCompleted;
 import com.kboexchange.domain.user.domain.User;
 import com.kboexchange.domain.user.domain.UserAgreement;
 import com.kboexchange.domain.user.dto.SignupCommand;
@@ -13,6 +12,7 @@ import com.kboexchange.domain.user.dto.SignupResult;
 import com.kboexchange.domain.user.repository.AnalyticsConsentRepository;
 import com.kboexchange.domain.user.repository.UserAgreementRepository;
 import com.kboexchange.domain.user.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,7 +24,7 @@ import java.util.List;
 /**
  * 가입(USR-01 ④). 계정, 약관 동의 3건, 사용 통계 동의를 한 트랜잭션으로 만든다.
  * 필수 동의가 하나라도 빠지면 아무 행도 만들지 않는다.
- * 가입 퍼널 개수는 커밋 뒤에 따로 올리고, 실패해도 가입은 성공한다.
+ * 가입이 끝나면 {@link SignupCompleted} 이벤트를 낸다. 가입 퍼널 개수는 analytics 모듈이 커밋 뒤에 받아 올리고, 실패해도 가입은 성공한다.
  */
 @Service
 public class SignupService {
@@ -32,18 +32,18 @@ public class SignupService {
     private final UserRepository userRepository;
     private final UserAgreementRepository userAgreementRepository;
     private final AnalyticsConsentRepository analyticsConsentRepository;
-    private final SignupFunnelRecorder funnelRecorder;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     public SignupService(UserRepository userRepository,
                          UserAgreementRepository userAgreementRepository,
                          AnalyticsConsentRepository analyticsConsentRepository,
-                         SignupFunnelRecorder funnelRecorder,
+                         ApplicationEventPublisher eventPublisher,
                          Clock clock) {
         this.userRepository = userRepository;
         this.userAgreementRepository = userAgreementRepository;
         this.analyticsConsentRepository = analyticsConsentRepository;
-        this.funnelRecorder = funnelRecorder;
+        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
@@ -63,7 +63,7 @@ public class SignupService {
         analyticsConsentRepository.save(
                 new AnalyticsConsent(user.getId(), ConsentState.of(command.analytics()), now));
 
-        funnelRecorder.record(SignupFunnelStep.SIGNUP_DONE, now);
+        eventPublisher.publishEvent(new SignupCompleted(user.getId(), now));
         return new SignupResult(user.getId());
     }
 

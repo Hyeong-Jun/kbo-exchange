@@ -14,7 +14,6 @@ import com.kboexchange.domain.league.repository.LeagueRepository;
 import com.kboexchange.domain.league.service.RankingService;
 import com.kboexchange.domain.market.domain.Game;
 import com.kboexchange.domain.market.domain.GameStatus;
-import com.kboexchange.domain.market.domain.GameType;
 import com.kboexchange.domain.market.domain.Team;
 import com.kboexchange.domain.market.domain.TeamPrice;
 import com.kboexchange.domain.market.repository.GameRepository;
@@ -216,16 +215,9 @@ public class HomeQueryService {
         return new HomeView.LastSettlement(kstDate, priceChange, dividend, priceChange + dividend, state);
     }
 
-    /**
-     * 시즌 상태(docs/api/settlement.md '시즌 상태'). 올해 정규시즌 경기가 시작 전이면 PRE_SEASON,
-     * 올해 한국시리즈에서 4승한 구단이 있으면 OFF_SEASON, 그 밖에는 IN_SEASON.
-     */
+    /** 시즌 상태. 판정은 {@link SeasonProgressService#seasonState}에 있다(내 활동 USR-02 와 같은 규칙). */
     SeasonState seasonState(LocalDate today, Instant now) {
-        int year = today.getYear();
-        if (!gameRepository.existsBySeasonYearAndGameTypeAndStartsAtLessThanEqual(year, GameType.REGULAR, now)) {
-            return SeasonState.PRE_SEASON;
-        }
-        return seasonProgressService.koreanSeriesOver(year) ? SeasonState.OFF_SEASON : SeasonState.IN_SEASON;
+        return seasonProgressService.seasonState(today, now);
     }
 
     /** PRE_SEASON 이고 올해 정규시즌 개막일(tb_seasons.opening_date)이 오늘 뒤면 그날까지 남은 날. 아니면 null. */

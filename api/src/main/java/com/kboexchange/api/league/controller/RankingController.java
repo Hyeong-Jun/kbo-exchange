@@ -1,5 +1,6 @@
 package com.kboexchange.api.league.controller;
 
+import com.kboexchange.analytics.usage.domain.TrackUsage;
 import com.kboexchange.api.auth.security.AuthenticatedUser;
 import com.kboexchange.api.league.dto.RankingResponse;
 import com.kboexchange.domain.league.service.RankingService;
@@ -18,10 +19,9 @@ public class RankingController {
         this.rankingService = rankingService;
     }
 
-    /**
-     * 7단계에서 서버 사용 기록 {@code @TrackUsage("ranking_view")}를 여기 붙인다(docs/screens.md LEG-01 로그).
-     */
+    /** 서버 사용 기록 ranking_view(scope = league). docs/api/analytics.md '이벤트 사전'. */
     @GetMapping("/api/leagues/{leagueId}/ranking")
+    @TrackUsage(value = "ranking_view", props = @TrackUsage.Prop(name = "scope", value = "'league'"))
     public RankingResponse ranking(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable Long leagueId) {
         return RankingResponse.from(rankingService.ranking(user.userId(), leagueId));
     }

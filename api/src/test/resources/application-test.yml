@@ -10,3 +10,8 @@ spring:
           kakao:
             client-id: test-client-id
             client-secret: test-secret
+
+app:
+  analytics:
+    # 테스트가 버퍼를 직접 비운다(UsageEventBuffer.flushNow). 주기 저장 스레드를 돌리지 않는다.
+    auto-flush: false

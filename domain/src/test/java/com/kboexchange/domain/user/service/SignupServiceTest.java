@@ -1,13 +1,11 @@
 package com.kboexchange.domain.user.service;
 
-import com.kboexchange.domain.analytics.domain.SignupFunnelStep;
-import com.kboexchange.domain.analytics.repository.SignupFunnelDailyRepository;
 import com.kboexchange.domain.global.FlywayCleanMigrateConfig;
-import com.kboexchange.domain.global.KoreaTime;
 import com.kboexchange.domain.user.domain.AgreementType;
 import com.kboexchange.domain.user.domain.AnalyticsConsent;
 import com.kboexchange.domain.user.domain.ConsentState;
 import com.kboexchange.domain.user.domain.RequiredAgreementMissingException;
+import com.kboexchange.domain.user.domain.SignupCompleted;
 import com.kboexchange.domain.user.domain.User;
 import com.kboexchange.domain.user.dto.SignupCommand;
 import com.kboexchange.domain.user.dto.SignupResult;
@@ -19,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -29,10 +29,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 가입은 계정, 약관 동의 3건, 사용 통계 동의를 한 트랜잭션으로 만든다(USR-01 ④).
- * 커밋 뒤 동작(퍼널 기록)을 확인해야 하므로 테스트 트랜잭션으로 감싸지 않는다.
+ * 가입 퍼널 개수는 analytics 모듈이 SignupCompleted 이벤트로 올린다. 여기서는 이벤트가 나가는지만 본다.
  */
 @SpringBootTest
 @Import(FlywayCleanMigrateConfig.class)
+@RecordApplicationEvents
 class SignupServiceTest {
 
     @Autowired
@@ -44,7 +45,7 @@ class SignupServiceTest {
     @Autowired
     private AnalyticsConsentRepository analyticsConsentRepository;
     @Autowired
-    private SignupFunnelDailyRepository funnelRepository;
+    private ApplicationEvents events;
     @Autowired
     private Clock clock;
 
@@ -53,11 +54,10 @@ class SignupServiceTest {
     }
 
     @Test
-    @DisplayName("필수 3개에 동의하면 사용자 1행, 약관 동의 3행, 사용 통계 동의 1행이 생기고 퍼널 SIGNUP_DONE이 오른다")
+    @DisplayName("필수 3개에 동의하면 사용자 1행, 약관 동의 3행, 사용 통계 동의 1행이 생기고 SignupCompleted 이벤트가 나간다")
     void signUpCreatesUserAgreementsAndConsentInOneTransaction() {
         String kakaoId = newKakaoId();
         Instant now = clock.instant();
-        int before = funnelRepository.count(KoreaTime.dateOf(now), SignupFunnelStep.SIGNUP_DONE).orElse(0);
 
         SignupResult result = signupService.signUp(
                 new SignupCommand(kakaoId, true, true, true, false, "2026-12-01"));
@@ -77,8 +77,12 @@ class SignupServiceTest {
         AnalyticsConsent consent = analyticsConsentRepository.findById(user.getId()).orElseThrow();
         assertThat(consent.getState()).isEqualTo(ConsentState.OFF);
 
-        assertThat(funnelRepository.count(KoreaTime.dateOf(now), SignupFunnelStep.SIGNUP_DONE).orElse(0))
-                .isEqualTo(before + 1);
+        assertThat(events.stream(SignupCompleted.class))
+                .singleElement()
+                .satisfies(e -> {
+                    assertThat(e.userId()).isEqualTo(user.getId());
+                    assertThat(e.at()).isAfterOrEqualTo(now);
+                });
     }
 
     @Test

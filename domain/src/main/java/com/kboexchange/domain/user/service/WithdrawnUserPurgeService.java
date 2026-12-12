@@ -29,7 +29,8 @@ import java.util.List;
  * <p>어제까지(한국 날짜) 탈퇴한 사용자마다 트랜잭션 하나로 거래 기록과 동의 기록을 지우고 마지막에 사용자 행을 지운다.
  * 한 사람이 실패해도(예: 아직 리그장) 다른 사람은 계속 지운다. 익명으로 남기지 않는다.
  * 로그인 기록(tb_login_logs)은 건드리지 않는다. {@link LoginLogService}가 3개월 뒤 지운다.
- * 분석 테이블(7단계)은 그때 여기에 더한다.
+ * 분석 테이블(7단계)은 analytics 모듈이 지운다. batch 의 WithdrawnUserPurgeJob 이 이 서비스보다 먼저 부른다
+ * (domain 은 analytics 를 모른다, docs/api/analytics.md '모듈과 의존').
  */
 @Service
 public class WithdrawnUserPurgeService {
