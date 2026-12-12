@@ -53,7 +53,7 @@
 | 이벤트 | 언제 | 속성 |
 | --- | --- | --- |
 | `page_view` | 화면 진입 | `screen`(아래 화면 이름), `from_screen`(직전 화면, 없으면 생략) |
-| `menu_click` | 하단 탭, 시세 정렬, 마이 메뉴 | `menu`: `tab`, `sort`, `my_menu`. `target`: 탭(`home`, `market`, `league`, `my`), 정렬 키, 마이 메뉴(`activity`, `privacy`, `league`, `logout`, `withdraw`) |
+| `menu_click` | 하단 탭, 시세 정렬, 마이 메뉴 | `menu`: `tab`, `sort`, `my_menu`. `target`: 탭(`home`, `market`, `league`, `my`), 정렬 키, 마이 메뉴(`activity`, `privacy`, `league`, `logout`, `withdraw`, `nickname`) |
 | `invite_share` | 초대 공유 버튼 | `league_id`, `invite_id`, `channel`(`share_sheet`, `copy`) |
 | `order_submit` | 매수·매도 확정 버튼 | `client_order_id`, `side`(`BUY`, `SELL`), `team_code` |
 | `season_share` | 공유 시트에서 대상을 골랐을 때(share() 성공), 저장이 끝났을 때 | `method`(`share_sheet`, `download`), `season`(연도), `mid_season`(boolean) |

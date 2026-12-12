@@ -1,6 +1,8 @@
 package com.kboexchange.domain.user.service;
 
 import com.kboexchange.domain.user.domain.ConsentState;
+import com.kboexchange.domain.user.domain.InvalidNicknameException;
+import com.kboexchange.domain.user.domain.Nickname;
 import com.kboexchange.domain.user.domain.User;
 import com.kboexchange.domain.user.domain.UserNotFoundException;
 import com.kboexchange.domain.user.dto.MeView;
@@ -11,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
-/** 사용자 조회. */
+/** 사용자 조회와 닉네임 변경. */
 @Service
 @Transactional(readOnly = true)
 public class UserService {
@@ -44,5 +46,20 @@ public class UserService {
                 .map(c -> c.getState())
                 .orElse(ConsentState.OFF);
         return new MeView(user.getId(), user.getNickname(), consent, user.isInternal(), user.getCreatedAt());
+    }
+
+    /**
+     * 닉네임을 바꾼다(MY-01 ⑤). 앞뒤 공백을 자르고 규칙을 확인해 저장한다. 순위·멤버 목록은 이 값을 바로 읽는다.
+     *
+     * @param rawNickname 사용자가 적은 값 그대로
+     * @return 저장한 값(앞뒤 공백을 자른 것)
+     * @throws InvalidNicknameException 규칙에 맞지 않을 때
+     * @throws UserNotFoundException    계정이 없을 때(삭제 배치 뒤)
+     */
+    @Transactional
+    public String changeNickname(Long userId, String rawNickname) {
+        User user = userRepository.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        user.changeNickname(Nickname.of(rawNickname));
+        return user.getNickname();
     }
 }

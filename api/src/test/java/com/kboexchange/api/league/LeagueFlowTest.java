@@ -359,7 +359,8 @@ class LeagueFlowTest {
         Cookie pending = pendingSignupSession(kakaoId, "/invite/A7K3PQ9D");
 
         mvc.perform(withCsrf(post("/api/signup"), pending)
-                        .content("{\"agreements\":{\"age\":true,\"terms\":true,\"privacy\":true,\"analytics\":false},"
+                        .content("{\"nickname\":\"초대손님\","
+                                + "\"agreements\":{\"age\":true,\"terms\":true,\"privacy\":true,\"analytics\":false},"
                                 + "\"termsVersion\":\"2026-12-01\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.next").value("/invite/A7K3PQ9D"));

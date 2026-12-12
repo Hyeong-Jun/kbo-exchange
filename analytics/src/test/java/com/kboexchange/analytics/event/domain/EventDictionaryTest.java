@@ -53,6 +53,10 @@ class EventDictionaryTest {
         assertThat(strict("menu_click", "{\"menu\":\"tab\",\"target\":\"market\"}")).isNull();
         assertThat(strict("menu_click", "{\"menu\":\"tab\",\"target\":\"activity\"}")).isEqualTo(RejectReason.INVALID_PROPS);
         assertThat(strict("menu_click", "{\"menu\":\"my_menu\",\"target\":\"withdraw\"}")).isNull();
+        // 닉네임 변경 메뉴(MY-01 ⑤). 마이 메뉴에만 있고 탭에는 없다.
+        assertThat(strict("menu_click", "{\"menu\":\"my_menu\",\"target\":\"nickname\"}")).isNull();
+        assertThat(strict("menu_click", "{\"menu\":\"tab\",\"target\":\"nickname\"}")).isEqualTo(RejectReason.INVALID_PROPS);
+        assertThat(strict("menu_click", "{\"menu\":\"my_menu\",\"target\":\"profile\"}")).isEqualTo(RejectReason.INVALID_PROPS);
         assertThat(strict("menu_click", "{\"menu\":\"sort\",\"target\":\"change_pct\"}")).isNull();
         assertThat(strict("menu_click", "{\"menu\":\"sort\",\"target\":\"a b\"}")).isEqualTo(RejectReason.INVALID_PROPS);
     }

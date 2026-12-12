@@ -13,6 +13,7 @@ import com.kboexchange.domain.order.domain.ClientOrderIdConflictException;
 import com.kboexchange.domain.settlement.domain.AlreadySettledException;
 import com.kboexchange.domain.settlement.domain.GameNotStartedException;
 import com.kboexchange.domain.settlement.domain.InvalidGameResultException;
+import com.kboexchange.domain.user.domain.InvalidNicknameException;
 import com.kboexchange.domain.user.domain.NotAdminException;
 import com.kboexchange.domain.user.domain.RequiredAgreementMissingException;
 import com.kboexchange.domain.user.domain.UserNotFoundException;
@@ -42,6 +43,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleRequiredAgreementMissing(RequiredAgreementMissingException e) {
         return ResponseEntity.badRequest()
                 .body(new ErrorResponse("REQUIRED_AGREEMENT_MISSING", "필수 약관에 모두 동의해야 가입할 수 있어요."));
+    }
+
+    /** 가입(USR-01 ⑤)과 닉네임 변경(MY-01 ⑤) 둘 다. 문구는 프런트 입력칸 안내와 같다(docs/api/auth.md '닉네임 규칙'). */
+    @ExceptionHandler(InvalidNicknameException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidNickname(InvalidNicknameException e) {
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse("INVALID_NICKNAME", "닉네임은 한글·영문·숫자 2~10자로 정해 주세요."));
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,

@@ -92,9 +92,11 @@ public final class LoadTestServerMain {
         context.close();
     }
 
+    /** 가입 때 닉네임을 받으므로(docs/api/auth.md '닉네임 규칙') 규칙에 맞는 가짜 닉네임을 넣는다. 중복은 허용된다. */
     private static long createUser(JdbcClient jdbc) {
         KeyHolder key = new GeneratedKeyHolder();
-        jdbc.sql("INSERT INTO tb_users (kakao_id, is_internal, created_at) VALUES (:k, TRUE, UTC_TIMESTAMP(6))")
+        jdbc.sql("INSERT INTO tb_users (kakao_id, nickname, is_internal, created_at) "
+                        + "VALUES (:k, '부하측정', TRUE, UTC_TIMESTAMP(6))")
                 .param("k", "load-" + UUID.randomUUID())
                 .update(key);
         long id = Objects.requireNonNull(key.getKey()).longValue();

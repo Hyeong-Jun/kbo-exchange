@@ -35,6 +35,7 @@ import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -162,5 +163,39 @@ class RankingFlowTest {
                 .andExpect(jsonPath("$.rows.length()").value(1))
                 .andExpect(jsonPath("$.rows[0].userId").value(owner.getId()))
                 .andExpect(jsonPath("$.rows[0].rank").value(1));
+    }
+
+    @Test
+    @DisplayName("닉네임을 바꾸면 다른 멤버가 보는 리그 순위와 리그 상세 멤버 목록에 바로 나온다(MY-01 ⑤)")
+    void changedNicknameShowsInRankingAndMembers() throws Exception {
+        User owner = newUser();
+        User friend = newUser();
+        Cookie ownerSession = loginAs(owner);
+        Cookie friendSession = loginAs(friend);
+        MvcResult created = mvc.perform(withCsrf(post("/api/leagues"), ownerSession).content("{\"name\":\"닉네임 리그\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long leagueId = json(created).get("leagueId").asLong();
+        String code = json(created).get("inviteCode").asString();
+        mvc.perform(withCsrf(post("/api/invites/" + code + "/join"), friendSession)).andExpect(status().isCreated());
+
+        // 규칙 전 계정이라 처음에는 닉네임이 없다.
+        mvc.perform(get("/api/leagues/" + leagueId + "/ranking").cookie(friendSession))
+                .andExpect(jsonPath("$.rows[0].userId").value(owner.getId()))
+                .andExpect(jsonPath("$.rows[0].nickname").isEmpty());
+
+        mvc.perform(withCsrf(put("/api/me/nickname"), ownerSession).content("{\"nickname\":\"리그장\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname").value("리그장"));
+
+        mvc.perform(get("/api/leagues/" + leagueId + "/ranking").cookie(friendSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].userId").value(owner.getId()))
+                .andExpect(jsonPath("$.rows[0].nickname").value("리그장"))
+                .andExpect(jsonPath("$.rows[1].userId").value(friend.getId()))
+                .andExpect(jsonPath("$.rows[1].nickname").isEmpty());
+        mvc.perform(get("/api/leagues/" + leagueId).cookie(friendSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members.length()").value(2))
+                .andExpect(jsonPath("$.members[?(@.userId == " + owner.getId() + ")].nickname").value("리그장"));
     }
 }

@@ -3,6 +3,8 @@ package com.kboexchange.domain.user.service;
 import com.kboexchange.domain.user.domain.AgreementType;
 import com.kboexchange.domain.user.domain.AnalyticsConsent;
 import com.kboexchange.domain.user.domain.ConsentState;
+import com.kboexchange.domain.user.domain.InvalidNicknameException;
+import com.kboexchange.domain.user.domain.Nickname;
 import com.kboexchange.domain.user.domain.RequiredAgreementMissingException;
 import com.kboexchange.domain.user.domain.SignupCompleted;
 import com.kboexchange.domain.user.domain.User;
@@ -22,8 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 가입(USR-01 ④). 계정, 약관 동의 3건, 사용 통계 동의를 한 트랜잭션으로 만든다.
- * 필수 동의가 하나라도 빠지면 아무 행도 만들지 않는다.
+ * 가입(USR-01 ④). 닉네임을 넣은 계정, 약관 동의 3건, 사용 통계 동의를 한 트랜잭션으로 만든다.
+ * 필수 동의가 하나라도 빠지거나 닉네임이 규칙에 맞지 않으면(USR-01 ⑤) 아무 행도 만들지 않는다.
  * 가입이 끝나면 {@link SignupCompleted} 이벤트를 낸다. 가입 퍼널 개수는 analytics 모듈이 커밋 뒤에 받아 올리고, 실패해도 가입은 성공한다.
  */
 @Service
@@ -47,15 +49,21 @@ public class SignupService {
         this.clock = clock;
     }
 
+    /**
+     * @throws RequiredAgreementMissingException 필수 동의가 하나라도 빠졌을 때
+     * @throws InvalidNicknameException          닉네임이 규칙에 맞지 않을 때(USR-01 ⑤)
+     * @throws AlreadySignedUpException          같은 카카오 회원번호로 이미 가입했을 때
+     */
     @Transactional
     public SignupResult signUp(SignupCommand command) {
         requireAllRequiredAgreements(command);
+        Nickname nickname = Nickname.of(command.nickname());
         if (userRepository.existsByKakaoId(command.kakaoId())) {
             throw new AlreadySignedUpException(command.kakaoId());
         }
 
         Instant now = clock.instant();
-        User user = userRepository.save(User.signUp(command.kakaoId(), now));
+        User user = userRepository.save(User.signUp(command.kakaoId(), nickname, now));
 
         for (AgreementType type : AgreementType.values()) {
             userAgreementRepository.save(new UserAgreement(user.getId(), type, command.termsVersion(), now));

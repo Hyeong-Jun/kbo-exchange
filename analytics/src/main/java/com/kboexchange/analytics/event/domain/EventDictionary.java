@@ -27,7 +27,9 @@ public final class EventDictionary {
 
     public static final Set<String> TEAM_VIEW_FROM = Set.of("list", "ranking", "home");
     public static final Set<String> TAB_TARGETS = Set.of("home", "market", "league", "my");
-    public static final Set<String> MY_MENU_TARGETS = Set.of("activity", "privacy", "league", "logout", "withdraw");
+    /** 마이 메뉴. nickname 은 닉네임 변경 메뉴(MY-01 ⑤)이고, 입력한 닉네임 값은 어디에도 남기지 않는다. */
+    public static final Set<String> MY_MENU_TARGETS =
+            Set.of("activity", "privacy", "league", "logout", "withdraw", "nickname");
 
     /** 구단 코드 모양(LG, SSG, KIA 등). 구단 목록은 tb_teams 가 정하므로 여기서는 모양만 본다. */
     private static final String TEAM_CODE_REGEX = "[A-Z]{2,3}";

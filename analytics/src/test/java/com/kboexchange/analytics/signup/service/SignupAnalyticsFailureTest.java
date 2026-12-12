@@ -47,7 +47,7 @@ class SignupAnalyticsFailureTest {
                 .when(funnelRepository).increment(any(), any(), any());
 
         SignupResult result = signupService.signUp(
-                new SignupCommand("test-" + UUID.randomUUID(), true, true, true, false, "2026-12-01"));
+                new SignupCommand("test-" + UUID.randomUUID(), "테스트회원", true, true, true, false, "2026-12-01"));
 
         assertThat(userRepository.findById(result.userId())).isPresent();
         assertThat(userAgreementRepository.findByUserId(result.userId())).hasSize(3);

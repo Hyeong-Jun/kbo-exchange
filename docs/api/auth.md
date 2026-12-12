@@ -29,12 +29,15 @@
 | `GET /api/auth/callback/kakao` | 없음 | 카카오가 붙여 주는 `code`, `state` | 기존 회원: 302 `next` 또는 `/home`. 새 회원: 302 `/signup/consent`. 실패: 302 `/login?error=kakao`. 탈퇴 처리된 회원(삭제 배치 전): 로그인하지 않고 302 `/login?error=withdrawn` |
 | `GET /api/auth/csrf` | 없음 | | 204, `XSRF-TOKEN` 쿠키 |
 | `GET /api/auth/signup-state` | 가입 대기 세션 | | 200 `{ "pending": true, "termsVersion": "2026-12-01" }`. 대기 세션이 없으면 `{ "pending": false }` |
-| `POST /api/signup` | 가입 대기 세션 | `{ "agreements": { "age": true, "terms": true, "privacy": true, "analytics": false }, "termsVersion": "2026-12-01" }`. 네 값 모두 필수(boolean) | 201 `{ "userId": 1, "next": "/leagues/new" }`. 필수 3개 중 하나라도 false → 400 `REQUIRED_AGREEMENT_MISSING` "필수 약관에 모두 동의해야 가입할 수 있어요.". 값이 빠진 본문 → 400 `INVALID_REQUEST`. 대기 세션 없음 → 401 `SIGNUP_SESSION_MISSING`. `termsVersion`이 현재 버전과 다르면 409 `TERMS_VERSION_OUTDATED`. 성공하면 세션 ID가 바뀌고 새 `SESSION` 쿠키가 내려온다 |
+| `POST /api/signup` | 가입 대기 세션 | `{ "nickname": "야구광", "agreements": { "age": true, "terms": true, "privacy": true, "analytics": false }, "termsVersion": "2026-12-01" }`. 네 동의 값 모두 필수(boolean), `nickname` 필수(아래 '닉네임 규칙') | 201 `{ "userId": 1, "next": "/leagues/new" }`. 필수 3개 중 하나라도 false → 400 `REQUIRED_AGREEMENT_MISSING` "필수 약관에 모두 동의해야 가입할 수 있어요.". 닉네임이 규칙에 맞지 않음 → 400 `INVALID_NICKNAME`. 값이 빠진 본문(닉네임 없음 포함) → 400 `INVALID_REQUEST`. 대기 세션 없음 → 401 `SIGNUP_SESSION_MISSING`. `termsVersion`이 현재 버전과 다르면 409 `TERMS_VERSION_OUTDATED`. 성공하면 세션 ID가 바뀌고 새 `SESSION` 쿠키가 내려온다 |
 | `GET /api/me` | 로그인 | | 200 `{ "userId": 1, "nickname": null, "analyticsConsent": "OFF", "isInternal": false, "createdAt": "2026-12-10T01:23:45Z" }`. 미로그인 401 |
+| `PUT /api/me/nickname` | 로그인 | `{ "nickname": "야구광" }` | 200 `{ "nickname": "야구광" }`(앞뒤 공백을 잘라 저장한 값). 규칙에 맞지 않음 → 400 `INVALID_NICKNAME`. 값이 없음 → 400 `INVALID_REQUEST`. 순위·멤버 목록은 저장된 값을 바로 읽는다(MY-01 ⑤) |
 | `POST /api/auth/logout` | 로그인 | | 204. 세션 무효화, `SESSION` 쿠키 삭제 |
 
 - 가입 완료 뒤 `next`: 세션에 초대 링크 경로가 있으면 그 경로, 없으면 `/leagues/new`(USR-01 ④. 리그 화면은 3단계에서 만든다. 그때까지 프런트는 `/home`으로 보내도 된다).
 - 오류 응답은 모두 `{ "code": "UPPER_SNAKE", "message": "사용자에게 보여 줄 한국어 문장" }`.
+- 닉네임 규칙(2026-12-12. 2~10자·중복 허용은 사용자 확정, 허용 문자는 임시로 정함 → decisions-pending): 앞뒤 공백을 자른 뒤 한글(완성형 가-힣)·영문·숫자만, 2~10자(`^[가-힣A-Za-z0-9]{2,10}$`). 가운데 공백과 특수문자는 받지 않는다. 다른 사람과 같아도 된다(유일 제약 없음). 서버와 프런트가 같은 규칙으로 검사하고, `INVALID_NICKNAME` 문구는 "닉네임은 한글·영문·숫자 2~10자로 정해 주세요.". 닉네임은 분석 기록에 넣지 않는다(`docs/analytics-design.md`).
+- 닉네임이 없는 계정(이 규칙 전에 가입한 개발용 계정)은 `nickname: null`로 주고, 화면은 순위·멤버 목록에서 `멤버 {userId}`, 마이에서 '나'로 대신 표시한다.
 - 가입 전 이탈 집계: 카카오 콜백에서 새 회원이면 `tb_signup_funnel_daily(kst_day, step='KAKAO_AUTH_OK')`, 가입 완료 시 `step='SIGNUP_DONE'`의 `cnt`를 1 올린다. 사람을 가리키는 값은 넣지 않는다(USR-01 로그 규칙).
 
 ## 테이블 (Flyway V2)
@@ -43,7 +46,7 @@
 
 | 테이블 | 컬럼 | 비고 |
 | --- | --- | --- |
-| `tb_users` | `id` BIGINT PK AI, `kakao_id` VARCHAR(64) NOT NULL UNIQUE, `nickname` VARCHAR(20) NULL, `is_internal` BOOLEAN NOT NULL DEFAULT FALSE, `invited_by` BIGINT NULL, `created_at` DATETIME(6) NOT NULL, `withdrawn_at` DATETIME(6) NULL | `is_internal`은 분석 설계 요구. `invited_by`는 MY-01 ④(탈퇴 시 비움). `withdrawn_at`이 있으면 즉시 순위에서 빠지고 다음 날 배치가 지운다. 닉네임 입력 화면은 설계에 아직 없어 NULL 허용 |
+| `tb_users` | `id` BIGINT PK AI, `kakao_id` VARCHAR(64) NOT NULL UNIQUE, `nickname` VARCHAR(20) NULL, `is_internal` BOOLEAN NOT NULL DEFAULT FALSE, `invited_by` BIGINT NULL, `created_at` DATETIME(6) NOT NULL, `withdrawn_at` DATETIME(6) NULL | `is_internal`은 분석 설계 요구. `invited_by`는 MY-01 ④(탈퇴 시 비움). `withdrawn_at`이 있으면 즉시 순위에서 빠지고 다음 날 배치가 지운다. 닉네임은 가입 때 받지만, 규칙 전에 가입한 계정이 있어 컬럼은 NULL 허용으로 둔다 |
 | `tb_user_agreements` | `id` BIGINT PK AI, `user_id` BIGINT NOT NULL FK, `agreement_type` VARCHAR(20) NOT NULL (`AGE`, `TERMS`, `PRIVACY`), `version` VARCHAR(20) NOT NULL, `agreed_at` DATETIME(6) NOT NULL | 동의한 약관 버전 저장(USR-01 ②). (user_id, agreement_type) 유일 |
 | `tb_analytics_consent` | `user_id` BIGINT PK FK, `state` VARCHAR(3) NOT NULL (`ON`, `OFF`), `changed_at` DATETIME(6) NOT NULL | `docs/analytics-design.md`의 `analytics_consent` |
 | `tb_login_logs` | `id` BIGINT PK AI, `user_id` BIGINT NOT NULL(FK 없음), `logged_in_at` DATETIME(6) NOT NULL, `ip` VARCHAR(45) NOT NULL | 탈퇴 뒤에도 3개월 남아야 하므로 FK를 걸지 않는다. `logged_in_at` 인덱스(만료 삭제용) |

@@ -59,7 +59,7 @@ public class SignupFlowService {
 
         SignupRequest.Agreements a = body.agreements();
         SignupResult result = signupService.signUp(new SignupCommand(
-                kakaoId, a.age(), a.terms(), a.privacy(), a.analytics(), body.termsVersion()));
+                kakaoId, body.nickname(), a.age(), a.terms(), a.privacy(), a.analytics(), body.termsVersion()));
 
         String next = consumeNext(request);
         sessionAuthenticator.login(result.userId(), request, response);

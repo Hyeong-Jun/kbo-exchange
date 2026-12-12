@@ -69,7 +69,7 @@
 | MKT-02 | 구단 상세 | 시세나 홈에서 구단 선택 | 시즌 가격 추이, 경기별 가격 변동과 배당, 내 보유, 매수·매도 | [MKT-02.png](prototype/screens/MKT-02.png) | `TeamDetail.dc.html` |
 | ORD-01 | 매수·매도 시트 | 구단 상세의 매수·매도 버튼 | 수량을 정하면 지금 기준가로 바로 체결 | [ORD-01.png](prototype/screens/ORD-01.png) | `OrderSheet.dc.html` |
 | LEG-01 | 리그 순위 | 리그 탭 | 리그 안 시즌 수익률 순위, 친구 초대 링크 | [LEG-01.png](prototype/screens/LEG-01.png) | `League.dc.html` |
-| MY-01 | 마이 | 마이 탭 | 내 활동, 알림·개인정보 설정, 로그아웃·탈퇴 | [MY-01.png](prototype/screens/MY-01.png) | `My.dc.html` |
+| MY-01 | 마이 | 마이 탭 | 내 활동, 알림·개인정보 설정, 닉네임 변경, 로그아웃·탈퇴 | [MY-01.png](prototype/screens/MY-01.png) | `My.dc.html` |
 | USR-01 | 약관 동의 | 카카오 인증 직후 (가입 마지막 단계) | 필수 동의 3개와 사용 통계 선택 동의 | [USR-01.png](prototype/screens/USR-01.png) | `SignupConsent.dc.html` |
 | USR-02 | 내 활동 | 마이 > 내 활동 | 내 시즌 기록, 시즌 결산 공유 | [USR-02-consent.png](prototype/screens/USR-02-consent.png), [USR-02-no-consent.png](prototype/screens/USR-02-no-consent.png) | `MyActivity.dc.html`, `MyActivityNoConsent.dc.html` |
 | USR-03 | 개인정보 설정 | 마이 > 개인정보 설정 | 사용 통계 동의 켜고 끄기, 철회 확인 | [USR-03.png](prototype/screens/USR-03.png), [USR-03-withdraw.png](prototype/screens/USR-03-withdraw.png) | `Settings.dc.html`, `SettingsWithdraw.dc.html` |
@@ -317,6 +317,10 @@
     - 익명으로 남기지 않는다. 가격은 경기 결과로만 정해져서 한 사람의 거래가 다른 사람 숫자에 영향을 주지 않고, 친구 몇 명뿐인 리그에서는 익명으로 바꿔도 누가 나갔는지 다 안다.
     - 다른 사람의 `users.invited_by`에 남은 이 사람 ID는 비운다. 리그장이면 가장 오래된 멤버에게 넘기고, 혼자 남은 리그는 지운다.
     - 탈퇴한 사람은 지난 퍼널·리텐션 숫자에서도 빠지므로 과거 숫자가 조금 바뀔 수 있다. 같은 카카오 계정으로 다시 가입하면 처음부터 시작한다.
+5. **닉네임 변경** (2026-12-12 추가, 프로토타입에 없음)
+    - 맨 위 계정 카드의 '변경'을 누르면 `/my/nickname` 화면에서 바꾼다. 규칙은 가입 때와 같다(USR-01 ⑤).
+    - `PUT /api/me/nickname`. 저장하면 '닉네임을 바꿨어요' 토스트와 함께 마이로 돌아가고, 리그 순위·멤버 목록에 바로 반영된다.
+    - 메뉴를 누르면 `menu_click(my_menu, target=nickname)`. 입력한 글자는 남기지 않고, 이 화면은 page_view를 보내지 않는다(개인정보 설정·탈퇴 화면과 같음).
 
 **상태와 예외**
 
@@ -334,12 +338,12 @@
 
 ![USR-01 약관 동의](prototype/screens/USR-01.png)
 
-가입 마지막 단계. 필수 동의 3개와 사용 통계 선택 동의를 따로 받는다.
+가입 마지막 단계. 닉네임과 필수 동의 3개, 사용 통계 선택 동의를 받는다.
 
 | 항목 | 내용 |
 | --- | --- |
 | 진입 | 카카오 인증 성공 직후. 이미 가입한 계정은 건너뛰고 홈으로 |
-| API | `POST /api/signup` { agreements: { age, terms, privacy, analytics }, termsVersion } (제안) |
+| API | `POST /api/signup` { nickname, agreements: { age, terms, privacy, analytics }, termsVersion } (확정 계약: `docs/api/auth.md`) |
 | 로그 | 가입 전이라 사람 단위 이벤트는 남기지 않는다. 날짜별 개수만 `signup_funnel_daily`에 쌓는다 |
 
 **번호별 동작**
@@ -356,19 +360,24 @@
     - 꺼져 있으면 브라우저 트래커를 켜지 않고(큐도 만들지 않음), 서버 `@TrackUsage`도 이 사용자를 건너뛴다.
     - '모으는 것 · 보관' 문구는 처리방침과 같은 값을 쓴다. 한쪽을 바꾸면 둘 다 고친다.
 4. **가입 완료**
-    - 필수 3개가 모두 체크되기 전에는 비활성이고, 위에 남은 개수를 보여 준다.
+    - 필수 3개가 모두 체크되고 닉네임(⑤)이 규칙에 맞기 전에는 비활성이고, 위에 남은 개수를 보여 준다.
     - 계정, 약관 동의, 사용 통계 동의를 한 트랜잭션으로 만든다. 요청 중에는 버튼을 잠근다.
     - 초대 링크로 왔으면 그 리그로, 아니면 리그 만들기로 간다. 프로토타입은 동의 결과를 보이려고 내 활동 두 상태로 연결했다.
+5. **닉네임** (2026-12-12 추가, 프로토타입에 없음)
+    - 리그 순위와 멤버 목록에 보이는 이름. 필수 동의 위에 입력칸 하나를 둔다.
+    - 한글·영문·숫자 2~10자. 다른 사람과 같아도 된다. 규칙은 `docs/api/auth.md` '닉네임 규칙'.
+    - 규칙에 맞지 않으면 입력칸 아래에 '닉네임은 한글·영문·숫자 2~10자로 정해 주세요'. 서버도 같은 규칙으로 검사한다(아니면 400).
+    - 입력한 글자는 분석 기록에 남기지 않는다.
 
 **상태와 예외**
 
-- 실패하면 체크 상태를 유지한 채 '가입하지 못했어요. 다시 눌러 주세요'.
+- 실패하면 체크 상태와 입력한 닉네임을 유지한 채 '가입하지 못했어요. 다시 눌러 주세요'.
 - 만 14세 미만은 전문가 확인 전까지 받지 않는다.
 
 **완료 기준**
 
 - 선택 항목을 건드리지 않고 가입하면 state = OFF이고, 그 뒤 화면을 돌아다녀도 `event_raw`에 그 사용자 행이 0개다.
-- 필수가 하나라도 빠진 요청은 서버가 거부한다.
+- 필수가 하나라도 빠지거나 닉네임이 규칙에 맞지 않는 요청은 서버가 거부한다.
 
 ### USR-02 내 활동
 

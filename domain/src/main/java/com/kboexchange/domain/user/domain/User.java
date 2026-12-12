@@ -28,7 +28,10 @@ public class User {
     @Column(name = "kakao_id", nullable = false, unique = true, length = 64)
     private String kakaoId;
 
-    /** 직접 정한 닉네임. 입력 화면이 아직 설계에 없어 비어 있을 수 있다. */
+    /**
+     * 직접 정한 닉네임({@link Nickname} 규칙). 가입 때 받고 마이에서 바꾼다.
+     * 규칙(2026-12-12) 전에 가입한 계정은 비어 있을 수 있다.
+     */
     @Column(name = "nickname", length = 20)
     private String nickname;
 
@@ -68,7 +71,17 @@ public class User {
         this.role = UserRole.USER;
     }
 
-    /** 카카오 인증을 마치고 약관에 동의한 사람의 계정을 만든다. */
+    /** 카카오 인증을 마치고 약관에 동의하고 닉네임을 정한 사람의 계정을 만든다(USR-01). */
+    public static User signUp(String kakaoId, Nickname nickname, Instant now) {
+        User user = new User(kakaoId, now);
+        user.changeNickname(nickname);
+        return user;
+    }
+
+    /**
+     * 닉네임 없이 계정을 만든다. 닉네임 규칙 전에 가입한 계정과 같은 상태(nickname NULL)다.
+     * 가입 흐름은 {@link #signUp(String, Nickname, Instant)}를 쓴다.
+     */
     public static User signUp(String kakaoId, Instant now) {
         return new User(kakaoId, now);
     }
@@ -90,6 +103,11 @@ public class User {
         if (this.invitedBy == null && inviterUserId != null && !inviterUserId.equals(this.id)) {
             this.invitedBy = inviterUserId;
         }
+    }
+
+    /** 닉네임을 바꾼다(MY-01 ⑤). 규칙 검사는 {@link Nickname}이 이미 했다. 다른 사람과 같아도 된다. */
+    public void changeNickname(Nickname nickname) {
+        this.nickname = Objects.requireNonNull(nickname, "nickname").value();
     }
 
     /** 마지막으로 본 리그를 바꾼다. 멤버인지는 서비스가 확인한다. */
