@@ -1,6 +1,7 @@
 # 저장소에는 LF로 저장한다. Windows 체크아웃 경고를 막는다.
 * text=auto eol=lf
 *.bat text eol=crlf
+*.cmd text eol=crlf
 *.png binary
 *.jpg binary
 *.jar binary

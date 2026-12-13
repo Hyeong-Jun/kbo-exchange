@@ -53,3 +53,6 @@ Thumbs.db
 load/k6/sessions.json
 load/k6/sessions.json.stop
 load/k6/results/
+
+### 개발 서버 한 번에 띄우기(dev-up.cmd)의 로그와 프로세스 번호 ###
+/.run/

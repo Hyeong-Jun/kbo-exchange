@@ -47,9 +47,30 @@ analytics/  사용자 행동 분석: 이벤트 사전·수집, @TrackUsage, 일�
    | `APP_COLLECTOR_SOURCE` | batch 서버의 경기 결과 출처. 기본 `none`. `api-sports`면 API-Sports에서 일정·결과를 받는다(아래) |
    | `API_SPORTS_KEY` | API-Sports 키(대시보드의 API Key). 비밀값이라 저장소에 넣지 않는다. 출처가 `api-sports`인데 비어 있으면 batch 서버가 뜨지 않는다 |
 
-   카카오 개발자 콘솔([developers.kakao.com](https://developers.kakao.com))에서 앱을 만들고 다음을 등록한다. 플랫폼 Web 사이트 도메인 `http://localhost:3000`, 카카오 로그인 활성화, Redirect URI `http://localhost:3000/api/auth/callback/kakao`, Client Secret '사용함'. 동의 항목은 아무것도 켜지 않는다(회원번호만 받는다). 자세한 흐름은 `docs/api/auth.md`.
+   카카오 개발자 콘솔([developers.kakao.com](https://developers.kakao.com))에서 앱을 만들고 다음을 설정한다(2026-12 콘솔 기준).
+
+   - [카카오 로그인] > [사용 설정] > [상태]를 ON. 꺼져 있으면 로그인 때 KOE004.
+   - [앱] > [플랫폼 키] > [REST API 키]에서 리다이렉트 URI `http://localhost:3000/api/auth/callback/kakao`를 등록한다. 한 글자라도 다르면 KOE006.
+   - 같은 REST API 키 화면의 키 값이 `KAKAO_CLIENT_ID`, [클라이언트 시크릿]의 코드가 `KAKAO_CLIENT_SECRET`이다. 클라이언트 시크릿은 키를 만들 때 기본으로 켜져 있다.
+   - 웹 도메인·JavaScript SDK 도메인은 등록하지 않아도 된다(서버가 REST API로 로그인한다). 동의항목은 아무것도 켜지 않는다(회원번호만 받는다).
+
+   자세한 흐름은 `docs/api/auth.md`.
 
 3. 서버를 띄운다. 테이블은 시작할 때 Flyway가 만든다.
+
+   한 번에 띄우기: API·배치·프런트(옆 폴더 `kbo-exchange-frontend`)를 같이 띄우고, 다 뜨면 주소를 보여 준다. Ctrl+C(또는 Q)로 모두 끈다.
+
+   ```powershell
+   .\dev-up.cmd            # PC에서 보기: http://localhost:3000 (프런트는 pnpm dev)
+   .\dev-up.cmd -Tunnel    # 휴대폰에서 보기: Cloudflare 임시 터널(cloudflared 필요). 프런트는 빌드해서 띄운다
+   .\dev-up.cmd -Stop      # 창을 그냥 닫아 남은 서버 끄기
+   ```
+
+   - 실행할 때마다 백엔드 jar를 다시 빌드한다. 건너뛰려면 `-SkipBuild`, 배치를 빼려면 `-NoBatch`. 옵션 전체는 `scripts/dev-up.ps1` 머리말.
+   - 로그는 `.run/logs/{api,batch,front,tunnel}.log`. 환경 변수가 터미널에 없으면 사용자·시스템 변수에서 읽어 온다.
+   - `-Tunnel`은 켤 때마다 주소가 바뀐다. 출력된 `https://….trycloudflare.com/api/auth/callback/kakao`를 카카오 콘솔 리다이렉트 URI에 넣어야 로그인된다(클립보드에 복사해 준다). PC에서도 그 주소로 들어가야 로그인된다.
+
+   따로 띄우기:
 
    ```powershell
    .\gradlew.bat :api:bootRun     # 사용자 API, http://localhost:8080/actuator/health
